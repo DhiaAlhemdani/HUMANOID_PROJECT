@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Load transfer around one planned contact switch, from a run_case.sh data.npz: the plan's fz / fx / my on
-both feet, plan vs observed base vx / x / pitch at -20 .. +150 ms, each foot's lead on the base at the switch, then
+both feet, plan vs observed base vx / x / pitch / z / vz / pitch rate at -20 .. +150 ms, each foot's lead on the base at the switch, then
 every policy in force from -100 to +80 ms (its solve time, the landing sole's observed height / descent and planned
 height when it arrived, the landing / other foot fz it commanded when it arrived and when it was replaced, and the
 contactSync events of its solve) and the solver's merit / constraint residuals at those solves.
@@ -25,7 +25,7 @@ for T in times:
             i = int(np.searchsorted(t, T + off)); i = min(max(i, 0), len(t) - 1)
             row.append(f"{1000*off:+4.0f}ms " + "/".join(f"{S(f'plan_wrench/{f}/{name}')[i]:+5.0f}" for f in feet))
         print(f"   plan {name} {'/'.join(feet)}: " + ", ".join(row))
-    for name in ("vx", "x", "pitch"):
+    for name in ("vx", "x", "pitch", "z", "vz", "dpitch"):
         p, ob = S(f"plan_base/{name}"), S(f"obs_base/{name}")
         row = []
         for off in offs:

@@ -2504,3 +2504,52 @@ its solve's contactSync events) and the solver's merit / residuals at those solv
 took a short step leaves the warm start's violations in `eq_sse`): is the fall's advancing solve a
 damped step, a sole still 5–10 mm up that the plan loads in the air, or a rear foot already in its
 lift-off window?
+
+**Policies in force around the six switches (`switch_load.py`, same bags).** One row per policy:
+landing foot fz when the policy arrived → when it was replaced, rear foot the same, sum at arrival.
+
+| switch | solve | landing fz | rear fz | Σ at arrival | note |
+| --- | --- | --- | --- | --- | --- |
+| T27Fb 39.17 quiet | 39.119 desc · 39.146 adv · 39.171 · 39.190 | 0→167 · 145→216 · 205→215 · 213→218 | 252→242 · 221→206 · 218→203 · 200→196 | 252 · 366 · 423 · 413 | |
+| T29eF 39.72 quiet | 39.674 desc · 39.694 adv · 39.713 · 39.731 | 0→0 · 107→157 · 118→177 · 185→196 | 245→229 · 202→183 · 198→178 · 195→194 | 245 · 309 · 316 · 381 | |
+| T27F 39.69 quiet | 39.654 desc · 39.673 adv · 39.690 · 39.706 | 0→0 · 103→153 · 103→167 · 177→179 | 241→228 · 211→195 · 227→221 · 210→215 | 241 · 314 · 330 · 387 | |
+| T27F 40.31 quiet | 40.285 desc · 40.301 adv · 40.315 · 40.329 | 0→127 · 97→144 · 156→173 · 151→156 | 221→206 · 201→185 · 181→162 · 190→191 | 221 · 298 · 337 · 341 | |
+| T29eF 40.32 near-fall | 40.290 desc · 40.312 adv · 40.330 · 40.351 | 0→149 · **82**→173 · **95**→134 · 188→131 | 240→209 · **146**→139 · **75**→97 · 194→207 | 240 · **228 · 170** · 382 | sole +1.3 / +3.6 mm at +33 / +55 ms |
+| T27Fb 39.72 fall | 39.696 desc · 39.721 adv · 39.740 · 39.764 | 0→123 · **61**→159 · **108**→149 · 158→157 | **198**→164 · **112**→124 · **96**→124 · 240→256 | **198 · 174 · 205** · 397 | sole +2.5 / +4.1 mm at +45 / +71 ms |
+
+What the rows settle:
+
+- *The ramp is not slow.* Every policy whose first node contains the touchdown - the last `descending`
+  one or the `advanced` one - builds the landing foot at 5–7 kN/s inside its own horizon (0 → 123–167 N
+  by the time it is replaced), fall and quiet alike. `sqpIteration 1` is not the limit; neither is the
+  rate cost (R = 1e-4 × rScaling 1e-3: a 150 N node step costs 0.05).
+- *The handover loses the ramp.* The next solve anchors its first node to the previous policy's wrench at
+  the solve time (`build_observation`: `last_policy_wrench_`), i.e. 25 ms up a 6 kN/s ramp = 100–150 N
+  below what that policy is commanding when the new one arrives. The quiet switches re-climb within the
+  first node (145 / 107 / 103 / 97 N at arrival, one drop of ≤ 50 N); the fall and the near-fall arrive
+  at 61 / 82 N, then 108 / 95 N - **three consecutive handovers each reset the landing foot 60–90 N below
+  where the previous policy had it.**
+- *The rear foot is let go anyway.* In the quiet rows the rear foot settles at 180–220 N once the front
+  carries 100+. In the bad rows the plan keeps unloading it - 198 → 112 → 96 N (fall), 146 → 75 N
+  (near-fall) - while the front is still at 60–110, so Σfz sits at 170–230 N (half the weight) for two
+  policies, ≈ 45 ms, and then snaps back to 380–400 N. Not the lift-off window (`contactLoadShareLiftOffWindow
+  0.06` is active only in the last 60 ms of a 120–150 ms double support; the rear foot re-loads to 240–256 N
+  at +71 ms before it finally unloads at +150).
+- *The foot comes back up.* Only in the bad rows the landing sole rises 2.5–4 mm above the rear sole at
+  +33..+71 ms (plan z follows: the plan takes the foot where it measures it). 1.6–2.5° of foot pitch
+  about an edge, or a foot that is not being pressed into the ground.
+- *Solver residuals do not discriminate.* `eq_sse_near` (first nodes' `rneaBaseDynamics`) jumps at every
+  advancing solve: 444 at the quiet T27Fb 39.17 - the largest of the six - 408 at the fall, 379 near-fall,
+  52–84 at the other quiet ones; the line search is not the difference. The merit blows up (8.7e3,
+  980) only at +43..+55 ms, after the pitch has begun.
+- *Landing speed does not either:* every sole reaches the last 2 mm at 2–27 cm/s and stops in it.
+
+So the plan itself decides, at the advancing solve and the two after it, to carry the body on ≈ 190 N: a
+planned downward acceleration of ≈ 4.5 m/s² for 45 ms, starting 20 ms before the real pitch (TRUE
+0.051 → 0.232 rad between +20 and +60 ms, 4.5 rad/s - a pelvis/hip motion, not a whole-body topple: the
+plan pitch stays at 0.057). Why a solve would want less than the weight is the next question and the
+bags can answer part of it: `switch_load.py` now prints plan / observed base z, vz and pitch rate at the
+switch offsets. Candidates: the measured base vz is positive at the switch (the estimator sees the
+touchdown impact as an upward kick and the plan reduces support to bring the body "back down"), the plan
+height reference drops with the re-tiled step, or the measured pitch rate makes the plan lean on the
+front foot it cannot load across handovers.
