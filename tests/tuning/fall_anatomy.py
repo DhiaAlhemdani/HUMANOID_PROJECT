@@ -372,6 +372,10 @@ if mode is not None:
             if pvx is not None and ovx is not None:
                 extra += f"; base vx plan {pvx[k]:+5.2f} obs {ovx[k]:+5.2f} m/s"
             print(f"           plan fz landing/other [N]: " + ", ".join(cells) + extra)
+            fx_f, fx_o = sig(f"plan_wrench/{f}/fx"), (sig(f"plan_wrench/{other[0]}/fx") if other else None)
+            if fx_f is not None:
+                cells = [f"{1000 * o:+4.0f} ms {at(fx_f, o):+4.0f}" + (f"/{at(fx_o, o):+4.0f}" if fx_o is not None else "") for o in offs]
+                print(f"           plan fx landing/other [N] (negative = braking): " + ", ".join(cells))
 
 # ---- 3. torque peaks ------------------------------------------------------------------------------------
 print("\n-- peak |meas_tau| per joint in the window (limit from the MJCF if known)")

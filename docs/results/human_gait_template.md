@@ -2421,3 +2421,36 @@ under every landing switch, the plan's fz on the landing and the other foot at �
 +100 / +150 ms, the landing foot's lead on the base and the plan-vs-observed base speed; rerun it on
 humanT27Fb__speeds and, for the surviving references, `--segment 'ramp -> vx +0.5'` on humanT29eF__speeds
 (76.2) and humanT27F__speeds (57.0) to see the same ramp's load transfer when it holds.
+
+**The same ramp three times (humanT27Fb fell, humanT29eF 76.2, humanT27F 57.0).** Plan fz on the landing
+foot 20 ms after the switch, stride by stride through the 0.8 → 0.5 ramp (ramp starts ≈ 38.9 s sim):
+
+| run | 38.6 | 39.15 | 39.7 | 40.3 | 41.0 | 41.7 | outcome |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| humanT27F (57.0) | 156 | 178 | **124** | 156 | 163 | 141 | pitch ≤ 3.3° throughout |
+| humanT29eF (76.2) | 196 | 210 | **124** | **127** | 115 | 147 | 40.32: pitch 2.0 → 23.6° in 100 ms, 324 °/s, hip pitch 73 Nm, right ankle at 50 Nm; recovered |
+| humanT27Fb (fell) | 164 | 164 | 204 | — | | | 39.72: **71 N**, pitch 2.5 → 29.5° in 100 ms, 450 °/s, both hip pitches at 88 Nm, fell 40.46 |
+
+(T27Fb's strides are half a cycle offset: its 39.72 landing is the ramp's first, the others' 39.7 landing.)
+The under-load of the ramp's first landing is systematic (124 / 124 / 71 N against 156–210 N on the
+stride before), its depth is run-to-run, and the outcome follows it only loosely - 124 N passed twice,
+127 N nearly fell, 71 N fell - so the +20 ms number is a symptom; what decides is what the plan does
+with the load in the next 100 ms. In both excursions the body pitches at 300–450 °/s within 40 ms of the
+switch while every joint torque is at standing level (≤ 17–19 Nm; the quiet T27F double supports start
+the same way, ≤ 15 Nm, so the torque dip itself is the normal double-support start), the plan's pitch
+LAGS the body (2.8 vs 7.0° at +40 ms, 6.4 vs 16.1°) - the plan is not commanding the pitch - and the
+base runs 1.7–2.4 cm ahead of the plan inside 90 ms (≤ 0.2 cm in the quiet ramp): the plan is braking,
+the body is not, and the front foot it would brake with is not loaded. No search in any of the three
+windows (0, 0 and the T27F bag predates the telemetry); the WBC fade at the switch is the normal 30 ms
+blend (alpha 0.34 / 0.78 at the first sample after).
+
+What is still missing is the plan's load transfer and braking force through the double support, not
+just one sample of fz: `fall_anatomy.py` prints it now under every landing switch (fz and fx on the
+landing and the other foot at −20 / 0 / +20 / +60 / +100 / +150 ms, the landing foot's lead on the base,
+plan vs observed base vx) - the three outputs above came from the version before that line (merge the
+branch and rerun; only the `-- mode switches` block is needed). The question it answers: does the plan
+ask the REAR foot for the braking (fx negative on the other foot while the landing foot sits at 70–120 N)
+- then the CoP is behind the body by construction and the fix is in how the MPC distributes force over a
+double support while the reference decelerates (force-rate / regularisation or the double-support length
+the continuous gait gives a falling command) - or does it ask the front foot and the front foot does not
+deliver (fx on the landing foot large, measured base vx not falling) - then it is tracking at the switch.
