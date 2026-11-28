@@ -2373,3 +2373,29 @@ those are either the T27 recipe's own behaviour on scripts not run since the ter
 unseen; a like-for-like flat baseline (humanT25c.yaml, all six scripts) decides, plus `fall_anatomy`
 on the 29eF `speeds` deceleration ramp to see whether the one search sat in it. Not closed; the
 shipped default stays off until it is.
+
+**Flat baseline humanT27Fb (search off, six scripts) - the search ships.** The like-for-like flat baseline
+decided it the other way round: the shipped recipe (humanT25c, `searchWindow 0`) FELL on flat `speeds` at
+23.1 s, in the very `ramp +0.8 → +0.5` deceleration the candidate had been flagged on (pitch_pp 76.5,
+roll_pp 158, jerk 304, 0 searches, MPC 41 Hz; humanT27F walked the same ramp at 57.0 last time, 29eF at
+76.2). Every other flat script is like for like within noise: turns 26.8 / 0.431 / 136 vs 29eF 31.7 /
+0.469 / 143 (steady, per compare), lateral 23.6 vs 22.1, stops 25.7 vs 26.9, omni 30.8 vs 33.9, backward
+30.7 vs 27.2; the start-from-stand pitches are the recipe's own - the search-off omni pitches 13.3° on
+`ramp → +0.6`, 18.8° at hold +0.6, 15.2° / 12.5° / 10.8° on the three transitions after it, the
+search-off stops 2.8° where 29eF's second start spiked 32.9° (a 0-search segment in both files;
+`fall_anatomy --segment` on 29eF stops landed on the last `ramp → 0` instead, which is unremarkable:
+pitch ≤ 2.4°, every landing 0.5–0.9 cm up at −0.25 m/s, fz 123–178 N). Verdict: the search is inert on
+flat (one 16 ms search in six scripts), neutral on slope_10, fixes slope_5's crest, and the tiles fall
+with or without it. Shipped: `control.wholeBody.searchWindow 0.3`, `searchDescentAcceleration 1.5` in
+`config/g1/ros2_controllers.yaml`, `config/tuning/humanT25c.yaml` and the schema default in
+`src/controller/parameters.yaml` (the layer itself is still off by default, so H2/Upkie are untouched);
+`humanT29.yaml` is now the shipped recipe key for key and the contract test pins all three equal. New
+baselines for later runs: humanT29eS5, humanT29eS10, humanT29eF (tiles: humanT29eM, 2 falls, plan-side).
+
+New flat residual: **the 0.8 → 0.5 deceleration on flat ground falls 1 run in 3** at this solve rate
+(T27F 57.0, T27Fb FELL, 29eF 76.2 - all three without a search in the ramp). It is the fastest
+deceleration in the suite (0.3 m/s in 1.5 s from the 0.55 s stride) and the same kind of event as the
+tiles' hold +0.8 → +0.5 (T27Mb 62.1 / 1.224, 29 D/E falls under the cap's step-down): decelerating out of
+the 0.8 m/s gait is the residual that is now in front of the tiles work, and it is reachable on flat
+ground - `fall_anatomy.py tuning_results/humanT27Fb__speeds` (it fell, so the default window is the
+fall) is the first step.

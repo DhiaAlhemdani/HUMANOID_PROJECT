@@ -50,22 +50,22 @@ class WholeBodyFeedbackContract(unittest.TestCase):
         self.assertEqual(block["baseKp"][:2], [0.0, 0.0])
 
     def test_touchdown_search_is_a_candidate_and_wired_through(self):
-        # Run 29: off in the schema and the shipped G1 block, on (0.3 s) in config/tuning/humanT29.yaml, which is
-        # otherwise the shipped recipe (humanT25c.yaml); the layer decides it in the Eigen-only core, the controller
-        # forces the fade off while a foot searches, restarts it at the real touchdown and tells the estimator.
+        # Run 29: on (0.3 s, 1.5 m/s^2) in the schema and the shipped G1 block since the 29 E ladder (the layer
+        # itself stays off by default, so H2/Upkie are untouched); config/tuning/humanT29.yaml, the candidate that
+        # ran the ladder, is the shipped recipe (humanT25c.yaml) key for key; the layer decides the search in the
+        # Eigen-only core, the controller forces the fade off while a foot searches, restarts it at the real
+        # touchdown and tells the estimator.
         schema = schema_whole_body()
-        self.assertEqual(schema["searchWindow"]["default_value"], 0.0)
-        g1 = yaml.safe_load((ROOT / "config/g1/ros2_controllers.yaml").read_text())
-        self.assertEqual(g1[CTRL]["ros__parameters"]["control"]["wholeBody"]["searchWindow"], 0.0)
+        self.assertEqual(schema["searchWindow"]["default_value"], 0.3)
+        self.assertEqual(schema["searchDescentAcceleration"]["default_value"], 1.5)
+        g1 = yaml.safe_load((ROOT / "config/g1/ros2_controllers.yaml").read_text())[CTRL]["ros__parameters"]
         base = yaml.safe_load((ROOT / "config/tuning/humanT25c.yaml").read_text())[CTRL]["ros__parameters"]
         cand = yaml.safe_load((ROOT / "config/tuning/humanT29.yaml").read_text())[CTRL]["ros__parameters"]
-        self.assertEqual(cand["control"]["wholeBody"]["searchWindow"], 0.3)
-        self.assertEqual(cand["control"]["wholeBody"]["searchLandedVelocity"], 0.05)
-        self.assertEqual(cand["control"]["wholeBody"]["searchDescentVelocity"], 0.15)
-        self.assertEqual(cand["control"]["wholeBody"]["searchDescentAcceleration"], 1.5)  # run 29 D
-        self.assertEqual(base["control"]["wholeBody"]["searchDescentAcceleration"], 0.0)
-        cand["control"]["wholeBody"]["searchWindow"] = 0.0
-        cand["control"]["wholeBody"]["searchDescentAcceleration"] = 0.0
+        for block in (g1, base, cand):
+            self.assertEqual(block["control"]["wholeBody"]["searchWindow"], 0.3)
+            self.assertEqual(block["control"]["wholeBody"]["searchLandedVelocity"], 0.05)
+            self.assertEqual(block["control"]["wholeBody"]["searchDescentVelocity"], 0.15)
+            self.assertEqual(block["control"]["wholeBody"]["searchDescentAcceleration"], 1.5)  # run 29 D
         self.assertEqual(base, cand)
         core = (ROOT / "include/legged_robot_mpc_controller/controller/whole_body_feedback_core.hpp").read_text()
         self.assertIn("inline bool touchdownSearch(const TouchdownSearchSettings& s,", core)

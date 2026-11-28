@@ -286,11 +286,14 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
         frictionCoefficient: 0.6
         soleHalfLength: 0.10
         soleHalfWidth: 0.04
-        # Touchdown search (run 29): off here, candidate config/tuning/humanT29.yaml turns it on (0.3 s).
-        searchWindow: 0.0
+        # Touchdown search (run 29, shipped after the 29 E ladder): a foot the plan has just loaded whose measured
+        # sole still descends stays a swing foot of the whole-body layer for up to 0.3 s and is driven down at
+        # least as fast as it arrived, +1.5 m/s^2, until it stops or stops following the push. slope_5 crest-down
+        # pitch 22 -> 2 deg; slope_10 and flat unchanged (0 falls, run 29 E ladder). 0 turns it off.
+        searchWindow: 0.3
         searchLandedVelocity: 0.05
         searchDescentVelocity: 0.15
-        searchDescentAcceleration: 0.0
+        searchDescentAcceleration: 1.5
 
     diagnostics:
       statusLogPeriod: 2.0
