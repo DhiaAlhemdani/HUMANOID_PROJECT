@@ -2454,3 +2454,40 @@ ask the REAR foot for the braking (fx negative on the other foot while the landi
 double support while the reference decelerates (force-rate / regularisation or the double-support length
 the continuous gait gives a falling command) - or does it ask the front foot and the front foot does not
 deliver (fx on the landing foot large, measured base vx not falling) - then it is tracking at the switch.
+
+**Load transfer at the switch (`switch_load.py`, six switches of the same ramp).** Plan fz on the
+landing / other foot and the sum, plan − observed base vx, TRUE pitch:
+
+| switch | fz land/other at 0 / +20 / +60 / +100 ms [N] | Σfz +0 / +20 / +60 | plan−obs vx +20 / +60 / +100 | pitch +60 ms | outcome |
+| --- | --- | --- | --- | --- | --- |
+| T27Fb 39.17 (quiet) | 221/145 · 218/205 · 198/216 · 141/271 | 366 / 423 / 414 | −0.13 / −0.03 / −0.02 | 3.0° | ok |
+| T29eF 39.72 (quiet) | 126/195 · 141/190 · 188/190 · 212/173 | 321 / 331 / 378 | −0.03 / −0.01 / 0.00 | 2.9° | ok |
+| T27F 39.69 (quiet) | 103/211 · 124/227 · 181/191 · 214/180 | 314 / 351 / 372 | −0.10 / +0.03 / +0.01 | 3.3° | ok |
+| T27F 40.31 (quiet) | 210/118 · 181/156 · 185/159 · 204/165 | 328 / 337 / 344 | −0.05 / +0.02 / 0.00 | 2.9° | ok |
+| T29eF 40.32 (near-fall) | 224/138 · **140/127** · 202/174 · 211/74 | 362 / **267** / 376 | +0.06 / **−0.19** / **−0.26** | 12.8° | pitch 23.6°, recovered |
+| T27Fb 39.72 (fall) | **0/198 · 61/112 · 135/118** · 212/284 | **198 / 173 / 253** | −0.08 / 0.00 / **−0.33** | 13.3° | fell |
+
+Neither of the two framed hypotheses: the plan does not brake with the rear foot (fx on it +37 / +20 N
+at +20 / +60 ms in the fall, i.e. pushing forward; the quiet T27F switch brakes with both, −20 / −16 at
++60) and it does not over-ask the front foot. **It asks for almost nothing on either foot: the planned
+support drops to half the weight (173–253 N against 330–420 N in every quiet switch) for 40–60 ms after
+the switch, before the pitch.** In the fall the policy in force at the switch instant has the landing
+foot at **0 N** (every quiet switch: 103–224 N already) and builds it up at ≈ 60 N per solve (0 → 61 →
+135 → 212 N at 0 / +20 / +60 / +100 ms) while the rear foot has already unloaded (252 → 198 → 112 N);
+in the near-fall the rear foot drops 224 → 140 N at +20 ms before the front one has risen. The body gets
+neither support nor braking for a double-support's worth of time, runs 1.4 cm past the plan by +60 ms and
+pitches at 300–450 °/s; the plan's vx then collapses to 0.24–0.35 m/s (it plans a hard brake from the
+pitched state) and the hips saturate.
+
+Reading: the step-wise build-up at 0 N → 61 → 135 → 212 over three solves is what one SQP iteration per
+solve (`solver.sqp.sqpIteration 1`, 41 Hz) does to a contact force whose warm start is zero - a foot
+that was swing in the previous iterate. A touchdown the schedule had for several solves carries the
+build-up before the switch (the quiet rows: 103–224 N at the instant); a touchdown *inserted* at the
+solve time - the contactSync `advanced` path, a foot that lands early, which the first shortened stride
+of a deceleration from 0.8 m/s makes likely (the swing was planned for the longer stride) - starts the
+force from zero at the moment the mode already says stance. The hypothesis is checkable from the same
+bags: `switch_load.py` now prints the age of the policy in force at the switch (`policy_t0`) and the
+solves around it with their contactSync events (`advanced+1` …); if the fall's and the near-fall's
+switches carry an `advanced` event in the solve before and the quiet ones do not, the fix is in the
+force warm start / rate at an advanced touchdown (or in not advancing a touchdown whose foot the plan
+has not yet begun to load), not in the gait.

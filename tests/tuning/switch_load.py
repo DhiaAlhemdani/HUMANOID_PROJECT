@@ -31,3 +31,17 @@ for T in times:
         print(f"   base {name} plan/obs: " + ", ".join(row))
     bx = S("obs_base/x")
     print("   foot x - base x at the switch [cm]: " + ", ".join(f"{f} {100*(S(f'obs_foot/{f}/x')[k]-bx[k]):+5.1f}" for f in feet))
+    # which policy was in force, and did contactSync move this touchdown (solver counters are cumulative)
+    p0 = S("policy_t0")
+    if p0 is not None:
+        print(f"   policy in force at the switch solved at {p0[k]:.3f} s ({1000*(t[k]-p0[k]):.0f} ms old)")
+    if "solver_names" in d.files and d["solver"].size:
+        SN = [str(n) for n in d["solver_names"]]; SV = d["solver"]; st = SV[:, SN.index("t")]
+        cols = [c for c in ("contact_sync/advanced", "contact_sync/held", "contact_sync/blocked", "contact_sync/descending") if c in SN]
+        sel = np.flatnonzero((st >= T - 0.08) & (st <= T + 0.12))
+        rows = []
+        for j in sel:
+            dif = {c: SV[j, SN.index(c)] - (SV[j - 1, SN.index(c)] if j > 0 else 0) for c in cols}
+            flags = " ".join(f"{c.split('/')[1]}+{int(v)}" for c, v in dif.items() if v > 0)
+            rows.append(f"{st[j]:.3f}" + (f"[{flags}]" if flags else ""))
+        print(f"   solves around the switch (contactSync events in brackets): " + " ".join(rows))
