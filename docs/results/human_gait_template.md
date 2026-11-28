@@ -2399,3 +2399,25 @@ tiles' hold +0.8 → +0.5 (T27Mb 62.1 / 1.224, 29 D/E falls under the cap's step
 the 0.8 m/s gait is the residual that is now in front of the tiles work, and it is reachable on flat
 ground - `fall_anatomy.py tuning_results/humanT27Fb__speeds` (it fell, so the default window is the
 fall) is the first step.
+
+**Anatomy: humanT27Fb flat `speeds`, the 0.8 → 0.5 deceleration fall (40.46 s).** No search (off in this
+config), no policy stall (102 policies, longest 36 ms), no reference jump before the fall, estimator
+exact (pitch error 0.5°). The last normal landing is the left foot at 39.72 (RF → STANCE): 0.5 cm up at
+−0.27 m/s, textbook - but the plan puts **71 N** on it 20 ms later where the three landings before got
+164 / 164 / 204 N. In the 40 ms after that switch the measured leg torques collapse to standing level
+(right hip pitch 17, knees 9 / 8 Nm, against 30–40 Nm in the earlier double supports), the tracking
+errors open on waist / hip pitch (0.11 → 0.34 rad), the base runs out over the feet (−0.0 → 4.0 → 6.3 →
+8.7 → 11.7 cm ahead) and the TRUE pitch goes 2.5 → 7.0 → 25.5 → 36.4° in 150 ms; the planned CoP of the
+new foot sits at −16.7 cm (behind a 10 cm sole) at 39.81 and the hip pitches reach their 88 Nm limit only
+at 39.84 - too late; 450 °/s at the end. The switch is 0.86 s into the 1.5 s ramp (command ≈ 0.63 m/s,
+body at 0.8), the same signature as the tiles' 29 E speeds fall (new foot under-loaded, 44 N, forward
+at 0.8 m/s) with no tile and no cap: **the plan loads the front foot late during a deceleration from
+0.8 m/s, the weight stays on the rear foot behind the body, and 0.8 m/s of momentum tips it over the
+front foot before the torques come back.** Why that one landing got 71 N and the one before 204 N is
+the question - the continuous gait re-tiles the stride while the command falls, so the double support
+the plan has to transfer the load in may have shrunk, or the MPC's force regularisation starts every
+new contact from zero and the shortened double support leaves it there. `fall_anatomy.py` now prints,
+under every landing switch, the plan's fz on the landing and the other foot at −20 / 0 / +20 / +60 /
++100 / +150 ms, the landing foot's lead on the base and the plan-vs-observed base speed; rerun it on
+humanT27Fb__speeds and, for the surviving references, `--segment 'ramp -> vx +0.5'` on humanT29eF__speeds
+(76.2) and humanT27F__speeds (57.0) to see the same ramp's load transfer when it holds.

@@ -351,6 +351,27 @@ if mode is not None:
             if gtw is not None:
                 label += f" (true {math.degrees(gtw['pitch'][k]):5.1f} -> {math.degrees(gtw['pitch'][ka]):5.1f})"
         print("  " + label)
+        # load transfer: the plan's fz on the landing foot and on the other foot through the double support, the
+        # landing foot's lead on the base and the base speed, plan vs observed (a front foot the plan loads late
+        # at 0.8 m/s leaves the CoP on the rear foot behind the body - the deceleration fall signature)
+        if landing and sig(f"plan_wrench/{landing[0]}/fz") is not None:
+            f = landing[0]
+            other = [g for g in feet if g != f]
+            fz_f = sig(f"plan_wrench/{f}/fz")
+            fz_o = sig(f"plan_wrench/{other[0]}/fz") if other else None
+            offs = (-0.02, 0.0, 0.02, 0.06, 0.10, 0.15)
+            def at(x, o):
+                i = min(len(tw) - 1, max(0, k + int(round(o / dt_med))))
+                return x[i]
+            cells = [f"{1000 * o:+4.0f} ms {at(fz_f, o):4.0f}" + (f"/{at(fz_o, o):4.0f}" if fz_o is not None else "") for o in offs]
+            fx, bx = sig(f"obs_foot/{f}/x"), sig("obs_base/x")
+            pvx, ovx = sig("plan_base/vx"), sig("obs_base/vx")
+            extra = ""
+            if fx is not None and bx is not None:
+                extra += f"; foot ahead of base {100 * (fx[k] - bx[k]):+5.1f} cm"
+            if pvx is not None and ovx is not None:
+                extra += f"; base vx plan {pvx[k]:+5.2f} obs {ovx[k]:+5.2f} m/s"
+            print(f"           plan fz landing/other [N]: " + ", ".join(cells) + extra)
 
 # ---- 3. torque peaks ------------------------------------------------------------------------------------
 print("\n-- peak |meas_tau| per joint in the window (limit from the MJCF if known)")
