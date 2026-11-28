@@ -2553,3 +2553,32 @@ switch offsets. Candidates: the measured base vz is positive at the switch (the 
 touchdown impact as an upward kick and the plan reduces support to bring the body "back down"), the plan
 height reference drops with the re-tiled step, or the measured pitch rate makes the plan lean on the
 front foot it cannot load across handovers.
+
+**Base height at the six switches (`switch_load.py`, z / vz plan·obs at 0 / +60 / +100 / +150 ms).**
+
+| switch | z obs at 0 | vz obs −20 / 0 / +20 | plan z 0 → +60 → +100 → +150 | plan vz +60 / +100 | Σ plan +0..+45 ms |
+| --- | --- | --- | --- | --- | --- |
+| T27Fb 39.17 quiet | 0.714 | −0.28 / −0.22 / −0.18 | 0.712 → 0.706 → 0.705 → 0.708 | −0.04 / +0.06 | 366–423 |
+| T29eF 39.72 quiet | 0.737 | −0.09 / −0.09 / −0.09 | 0.736 → 0.730 → 0.730 → 0.732 | −0.06 / +0.03 | 309–381 |
+| T27F 39.69 quiet | 0.737 | −0.14 / −0.15 / −0.13 | 0.736 → 0.731 → 0.729 → 0.731 | −0.08 / −0.01 | 314–387 |
+| T27F 40.31 quiet | 0.749 | −0.17 / −0.14 / −0.16 | 0.747 → 0.742 → 0.737 → 0.735 | −0.12 / −0.09 | 298–341 |
+| T29eF 40.32 near-fall | **0.768** | −0.07 / **+0.04** / −0.04 | 0.766 → 0.764 → 0.759 → 0.751 | −0.11 / +0.02 | **228–170** |
+| T27Fb 39.72 fall | **0.766** | **+0.03 / +0.04 / +0.01** | 0.766 → 0.765 → 0.751 → 0.742 | −0.14 / −0.20 | **198–174–205** |
+
+That is the discriminator. At every quiet switch the body arrives 1.5–5 cm lower and already descending at
+0.09–0.28 m/s - the normal arc into the double-support low of the height reference (`heightFromLegs`: the
+stance legs' template through FK, lowest in double support, highest at mid stance, p-p 2–3.6 cm). At the
+two bad switches the body arrives at **0.767 m, flat or rising** (an upward kick of +0.04..+0.1 m/s at the
+instant), and the plan then has to produce the dip from rest: 2.4 cm (fall) / 1.5 cm (near-fall) of
+planned descent in the next 150 ms, i.e. −0.2 m/s to be reached in ~60 ms = −3.3 m/s² = **Σfz ≈ 230 N** -
+exactly the 170–230 N the plan commands. A body already carrying −0.1..−0.2 m/s needs no acceleration and
+the plan keeps Σ ≥ weight. The plan buys the heel-strike dip with the support it is handing over, during
+the 45 ms the landing foot's force is being re-climbed across three handovers, and the pelvis pitches at
+5.6–6.1 rad/s (obs `dpitch` at +60 ms; quiet: |dpitch| ≤ 0.1) while the plan's own pitch rate stays ≤ 0.15.
+
+Why the body is high and flat at those two touchdowns is open (the plan carried Σ = 257–287 N through the
+last 100 ms of swing - a planned −2 m/s² the body did not follow; in the quiet rows the same Σ went with a
+body that did descend). The first lever is the plan's appetite for the 2 cm: `costs.q.basePose[2]` 50 → 10
+(`config/tuning/humanT30a.yaml`, run 30 A). If that is not enough or hurts the height / slope suites, the
+next is the dip itself (an amplitude on the `heightFromLegs` oscillation around its stride mean, a code
+knob), and the last is a floor on planned double-support Σfz.
