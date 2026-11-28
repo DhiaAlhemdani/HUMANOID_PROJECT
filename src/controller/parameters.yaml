@@ -464,6 +464,21 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
         mu: {type: double, default_value: 0.6, description: "Relaxed barrier mu of the contact moment XY soft constraint"}
         delta: {type: double, default_value: 0.03, description: "Relaxed barrier delta of the contact moment XY
             soft constraint"}
+      totalVerticalForce:
+        activate: {type: bool, default_value: false, description: "Floor on the planned total vertical contact force
+            (soft, relaxed barrier): sum of the stance feet's fz >= minTotalLoadRatio * m g on the constrained nodes,
+            so the plan lowers the body no faster than (1 - ratio) g. Run 30 B: the flat 0.8 -> 0.5 touchdown fall
+            carried the body on 0.5-0.7 of its weight for 45 ms while it manufactured a 2 cm dip from rest."}
+        minTotalLoadRatio: {type: double, default_value: 0.75, description: "Floor as a fraction of the robot's weight;
+            the quiet touchdowns carry >= 0.9 through the first 45 ms, the falls 0.5-0.7",
+            validation: {gt: [0.0], lt_eq: [1.0]}}
+        doubleSupportOnly: {type: bool, default_value: true, description: "Constrain only the nodes with both feet in
+            contact (the touchdown dip); false also floors single support, where the template's mid-stance crest
+            legitimately unloads the body"}
+        mu: {type: double, default_value: 0.1, description: "Relaxed barrier mu of the total vertical force floor",
+            validation: {gt: [0.0]}}
+        delta: {type: double, default_value: 20.0, description: "Relaxed barrier delta of the total vertical force floor
+            [N]; quadratic below this margin", validation: {gt: [0.0]}}
       jointPositionLimits:
         activate: {type: bool, default_value: true, description: "Enable joint position soft penalties using URDF lower and upper bounds"}
         mu: {type: double, default_value: 1200.0, description: "Barrier mu of the joint limits soft constraint"}

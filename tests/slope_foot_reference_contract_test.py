@@ -61,6 +61,9 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
             if section == "reference":
                 candidate["groundHeight"] = dict(candidate["groundHeight"])
                 candidate["groundHeight"].pop("followSlope")
+            if section == "constraints":
+                # The total vertical force floor (run 30 B) was added after T24e; off in the shipped recipe.
+                self.assertIs(candidate.pop("totalVerticalForce")["activate"], False)
             self.assertEqual(candidate, expected, section)
 
     def test_builder_copies_the_flag_and_refuses_it_without_its_inputs(self):

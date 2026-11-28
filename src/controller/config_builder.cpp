@@ -327,6 +327,11 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.activateJointVelocityLimits = p.constraints.jointVelocityLimits.activate;
   config.activateJointTorqueLimits = p.constraints.jointTorqueLimits.activate;
   config.activateLegSelfCollision = p.constraints.legSelfCollision.activate;
+  config.totalVerticalForce.activate = p.constraints.totalVerticalForce.activate;
+  config.totalVerticalForce.minTotalLoadRatio = p.constraints.totalVerticalForce.minTotalLoadRatio;
+  config.totalVerticalForce.doubleSupportOnly = p.constraints.totalVerticalForce.doubleSupportOnly;
+  config.totalVerticalForce.mu = p.constraints.totalVerticalForce.mu;
+  config.totalVerticalForce.delta = p.constraints.totalVerticalForce.delta;
   costs.footCollisionConfig.leftAnkleFrame = p.constraints.legSelfCollision.leftAnkleFrame;
   costs.footCollisionConfig.rightAnkleFrame = p.constraints.legSelfCollision.rightAnkleFrame;
   costs.footCollisionConfig.footCollisionSphereRadius = p.constraints.legSelfCollision.footCollisionSphereRadius;

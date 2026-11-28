@@ -562,6 +562,16 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           activate: true
           mu: 0.6
           delta: 0.03
+        # Floor on the planned total vertical contact force in double support (run 30 B candidate,
+        # config/tuning/humanT30b.yaml): sum fz >= minTotalLoadRatio * m g, i.e. the plan may lower the
+        # body no faster than (1 - ratio) g. Off until the suites decide; see
+        # docs/results/human_gait_template.md "Base height at the six switches".
+        totalVerticalForce:
+          activate: false
+          minTotalLoadRatio: 0.75
+          doubleSupportOnly: true
+          mu: 0.1
+          delta: 20.0
 
         jointPositionLimits:
           activate: true

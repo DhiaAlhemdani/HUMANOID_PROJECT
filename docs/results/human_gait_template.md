@@ -2582,3 +2582,41 @@ body that did descend). The first lever is the plan's appetite for the 2 cm: `co
 (`config/tuning/humanT30a.yaml`, run 30 A). If that is not enough or hurts the height / slope suites, the
 next is the dip itself (an amplitude on the `heightFromLegs` oscillation around its stride mean, a code
 knob), and the last is a floor on planned double-support Σfz.
+
+**Run 30 A (`humanT30a`, base height weight 50 → 10, three full suites against humanT29eF) - rejected.**
+
+| run | falls | steady jerk / acc_hf / tau_rate | transition jerk_max / acc_hf_max / tau_rate_max | v_err_max |
+| --- | --- | --- | --- | --- |
+| humanT29eF (baseline) | 0 | 29.81 / 0.493 / 161.7 | 110.6 / 1.152 / 394.2 | 0.192 |
+| humanT30a_1 | **1** - `omni` 20.1 s, `hold vx +0.6` right after the ramp (ramp pitch_pp 13.8°) | 33.89 / 0.550 / 161.4 | 78.2 / 2.054 / 347.0 | 0.628 |
+| humanT30a_2 | **1** - `speeds` 17.9 s, `hold vx +0.8` (ramp → 0.8: jerk 131.6, pitch_pp 29.6°, tau_rate 483) | 34.2 / 0.575 / - | 131.6 / - / - | - |
+| humanT30a_3 | 0 | 29.45 / 0.493 / 152.7 | 64.8 / 1.200 / 323.3 | 0.223 |
+
+The decel transition it was aimed at did get better where the run survived (speeds `ramp → vx +0.5` from
+0.8: jerk 76.2 → 46.5 / 44.2, acc_hf 1.152 → 0.842; the 0.5 hold 46.7 → 38.8), but the body now falls on
+the way **into** 0.6–0.8 m/s - two falls in three suites at places the baseline has never fallen, and
+steady jerk / acc_hf +10–15 % in the two runs that fell. Reading: with the height weight at 10 the plan no
+longer holds the heel-strike dip against the leg template either, so on acceleration (longer steps, the
+template's dip growing with `legScale`) the body sags and pitches where the stiffer reference used to keep
+it up. The height weight is not the lever: it trades one dip for another. Do not lower it further.
+
+**Run 30 B - a floor on the planned double-support Σfz (`ocs2.constraints.totalVerticalForce`, code).**
+The dip is what the fall is made of, so bound the dip, not the appetite for it. New soft constraint
+`WbIdTotalVerticalForceConstraint`: on every horizon node whose planned mode has both feet on the ground,
+Σ_c fz_c ≥ `minTotalLoadRatio` · m g through a relaxed barrier (`mu 0.1`, `delta 20 N`; the flight / single
+support nodes untouched - `doubleSupportOnly: true`, the template's mid-stance crest may still unload the
+body in single support). With the ratio at 0.75 the floor is 0.75 × 327 N = 245 N: the plan can lower the
+body no faster than 0.25 g = −2.45 m/s² in double support. In the table above the two bad rows sit at
+170–230 N for their first 45 ms - inside the barrier - and all four quiet rows at 298–423 N - outside it
+(their arrival node, 221–252 N, is the observation-anchored first node, which the barrier cannot move
+and only prices). The constraint is linear in the input, so the SQP sees it exactly; the gradient falls on
+the two fz columns, so the plan has to keep Σ up by (a) loading the landing foot faster across the
+handover resets and/or (b) not unloading the rear foot so early - either is the fix the anatomy asks for -
+and the height reference's 2 cm are then delivered over ~100 ms instead of 60. Shipped off
+(`activate: false`); `config/tuning/humanT30b.yaml` = humanT29 + `activate: true` (ratio 0.75),
+`humanT30c.yaml` = ratio 0.85 (278 N, −1.5 m/s², closer to the quiet rows' floor of 298 N) for the
+case that 0.75 is not enough. Unit test `tests/wb_id_total_vertical_force_test.cpp`, wiring contract in
+`tests/wb_id_constraint_activation_contract_test.py`. Watch in the suites: the decel switch (speeds
+≈ 39.7–40.3 s, `switch_load.py` Σ plan +0..+45 ms should read ≥ 245), the acceleration ramps 30 A broke
+(steady jerk must stay ≤ 30), and the slope / height suites, where a planned descent is legitimate and a
+floor that bites would show as `v_err` or pitch on the way down.
