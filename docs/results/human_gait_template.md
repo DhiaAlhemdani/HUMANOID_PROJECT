@@ -2479,15 +2479,28 @@ neither support nor braking for a double-support's worth of time, runs 1.4 cm pa
 pitches at 300–450 °/s; the plan's vx then collapses to 0.24–0.35 m/s (it plans a hard brake from the
 pitched state) and the hips saturate.
 
-Reading: the step-wise build-up at 0 N → 61 → 135 → 212 over three solves is what one SQP iteration per
-solve (`solver.sqp.sqpIteration 1`, 41 Hz) does to a contact force whose warm start is zero - a foot
-that was swing in the previous iterate. A touchdown the schedule had for several solves carries the
-build-up before the switch (the quiet rows: 103–224 N at the instant); a touchdown *inserted* at the
-solve time - the contactSync `advanced` path, a foot that lands early, which the first shortened stride
-of a deceleration from 0.8 m/s makes likely (the swing was planned for the longer stride) - starts the
-force from zero at the moment the mode already says stance. The hypothesis is checkable from the same
-bags: `switch_load.py` now prints the age of the policy in force at the switch (`policy_t0`) and the
-solves around it with their contactSync events (`advanced+1` …); if the fall's and the near-fall's
-switches carry an `advanced` event in the solve before and the quiet ones do not, the fix is in the
-force warm start / rate at an advanced touchdown (or in not advancing a touchdown whose foot the plan
-has not yet begun to load), not in the gait.
+Reading (first pass, falsified below): the step-wise build-up 0 → 61 → 135 → 212 N over three solves
+looked like what one SQP iteration per solve (`solver.sqp.sqpIteration 1`, 41 Hz) does to a contact
+force whose warm start is zero, and the contactSync `advanced` path (a touchdown inserted at the solve
+time) looked like the way to get one. `switch_load.py` now prints the age of the policy in force at the
+switch (`policy_t0`) and the solves around it with their contactSync events.
+
+**Checked: `advanced` does not discriminate.** All six switches - quiet and bad alike - run the same
+sequence: `descending+1` in one or two solves before (the sole inside the 1 cm `heightThreshold`, still
+falling faster than 5 cm/s) and `advanced+1` in the solve whose policy is in force at the switch, 18–31 ms
+old. The early half is the normal touchdown path on flat ground, not a special case. Two descending solves
+before the advance (the sole spent ~50 ms in the last centimetre, i.e. the foot arrived about on time, the
+advance ≤ 10 ms) at the fall T27Fb 39.72 and the near-fall T29eF 40.32 - but also at the quiet T27F 40.31;
+one descending solve (a slightly early foot, advance ≤ 35 ms) at the three other quiet switches. What
+separates the fall is only the number itself: the advancing policy commands 0 N on the landing foot at
+the switch instant where every quiet switch's advancing policy already commands 103–224 N, although all
+of them start from the same anchor (`model.wrenchState`: the landing foot's wrench state is the last
+policy's wrench at that foot, 0 for a foot the schedule had in swing - `build_observation`; the rate cost
+is inactive at the first node, so the first node's step is free). The in-plan ramp of the advancing solve
+is what differs, not its event. `switch_load.py` now also prints every policy in force from −100 to +80 ms
+(the sole's observed height / descent and planned height when the policy arrived, the landing and rear
+foot fz the policy commanded when it arrived and when it was replaced - its own first-node ramp - and
+its solve's contactSync events) and the solver's merit / residuals at those solves (a line search that
+took a short step leaves the warm start's violations in `eq_sse`): is the fall's advancing solve a
+damped step, a sole still 5–10 mm up that the plan loads in the air, or a rear foot already in its
+lift-off window?
