@@ -2793,3 +2793,19 @@ the plan's ground** (downhill) with plan fz landing / other 184 / 210 → 229 / 
 the rear foot unloaded to 126 N while the landing sole is still 2 cm short, pitch 7 → 32° forward in
 200 ms, the next landing solved at 878 / −331 N - gone. Whether the floor shaped the 37.1 s event or
 the 37.75 s handover needs the window before 37.1 s and the slope_10 baseline.
+
+**Fresh slope_10 baseline `humanT29eS10n` (user, same day) - two of the three slope_10 falls are the
+shipped recipe's own.** Six scripts, shipped recipe: speeds, turns, lateral, backward survive; **stops
+FELL at 8.6 s** (T30b: 8.8 s) and **omni FELL at 9.4 s** (T30b: 8.6 s) - the same two places, the ramp
+toe after the first stop and the toe entered turning. The ladder's "slope_10 0 falls" was `speeds` +
+`backward`; the shipped recipe has never passed `stops` / `omni` on slope_10 - a pre-existing
+limitation, now on the books as the "ramp-toe" thread (the stops one is the standing drift described
+above: plan and body walk the base backward over the heels while standing on the kink). What the floor
+is left answering for is **two falls at the two most marginal slope places**: slope_10 `turns`
+`hold 0.4 w 0.5` (T30b fell at 23.0 s; the baseline's worst steady segment of the run - jerk 56, tau_rate
+313, cap 89 % @ 0.20, searches 7 / 162 ticks) and slope_5 `omni` at the crest (T30b fell at 24.6 s; the
+baseline's 26.7° pitch near-fall is one segment earlier). Elsewhere on both ramps the two configs match
+segment for segment (speeds, lateral, backward within noise; T30b's slope_10 speeds 0.2 → 0.5 ramp is
+*better*, 41.3 / 240 → 33.6 / 188). n = 1 at each of the two places; a repeat of exactly those two
+scripts in both configs decides whether the floor costs anything on ramps at all. The floor stays off
+in the G1 config until that is in; the flat verdict (tail 0 / 3 vs 2 / 4, mechanism confirmed) stands.
