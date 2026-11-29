@@ -3519,3 +3519,41 @@ stays in the schema as `plane` default with `latched` / `measured` / `tier` for 
 (default window - does the fitter read none through the first turn, and does the sole ever come within 2°
 of what it returns?) and `fall_anatomy.py tuning_results/humanT32c_S5__omni` (the descent foot: which foot
 adopted what). Neither changes the verdict; both sharpen the fitter spec.
+
+### Run 32 C″ - humanT32c post-mortem reads: both falls happen with the fitter at `none`; the family verdict stands, the fitter spec sharpens
+
+Two `fall_anatomy.py` default-window reads of the humanT32c falls (no build). Neither changes the verdict;
+both confirm that the fitter, not the hold, is what the robot stood on when it fell.
+
+**`humanT32c_S10__turns`** (fell 41.07 sim; window 38.57–41.37). Every one of the four touchdowns in the window
+reads **`plane none`** (cap 0.20 → 0.10, `next td flat`) while the stance soles sit at +8.8 / +7.3 / +3.9° and the
+landing soles at +6.6 / +4.3 / −1.8 / +9.1° against the vertical the plane hands them (toe/heel edge gaps 23 / 15 /
+6 / 32 mm). `tier` never escaped because the fitter never came back - exactly the 32 B⁗ turns shape, one turn
+earlier. The fatal sequence: 40.26 right touchdown 16.6 cm *behind* the base, landing fz 58 N at +20 ms then
+**−22 N at +60 ms** (the other foot 415 → 535 N: the back foot never took load); 40.51 STANCE → RF with true pitch
+1.0 → 11.7° in 100 ms, right_hip_pitch at 88 / 88 Nm; pitch 22.5° by 40.77; 40.98 left lands 12.8 cm ahead at a
++9.1° sole, fz 710 / 749 / 999 N, fx −214 N, 82 ms search, `policy_valid 0` at 41.063, true pitch rate 565°/s.
+Estimator clean (pitch error ≤ 0.6°; height band not applied, terrain). The sole was never within 2° of what the
+fitter returned because the fitter returned nothing: a vertical normal on a 10° ramp under yaw, soles 7–9° off
+the ground, and the heights those tilted soles report are what the fitter samples next - the loop closes on
+itself (an edge gap of 23–32 mm is more than `slopeHeightTolerance` 10 mm, so every sample contradicts, and a
+turn in place is a short base, so every contradiction is rough ground at once).
+
+**`humanT32c_S5__omni`** (fell 41.33 sim; window 38.83–41.63). Pitch is already 9.6° at the window's start and
+17.1° by 39.18 - stepping off the ramp foot after the 0.6 m/s descent - 29.7° at 39.93 and 34–39° through
+40.3–41.2 *while the robot kept walking*: three more touchdowns, all clean (0.0–0.5 cm, fz 127–330 N). The plane
+reads −0.7° (cap 0.50) → **`none` (cap none) at 39.82 and 40.56** → −5.4° (cap 0.10) at 41.27; `next td flat` at
+40.56 while the stance sole went to −3.1°. True pitch rate −410°/s at 40.085 (STANCE → LF, left_hip_pitch 88 / 88,
+waist 50 / 50). Estimator clean (≤ 0.7°, height 1.9 cm). Same shape in miniature: the fitter drops to `none` at
+the ramp foot, `tier` hands the loaded foot the vertical, the base pitches forward over it and never recovers.
+The recipe and 32 B both pass this segment - with `plane`, the fitter's blind moment re-targets the sole and
+the robot rides it; with a hold it is a wrong normal held through the whole stance.
+
+**What this fixes in the fitter spec.** Item (1) - hysteresis - is confirmed as the first change and is now
+specified: when a *confirmed* plane (four agreeing samples) is contradicted on a short base (a turn in place,
+a stop's closing step) or within `holdSeconds` of a raw step - the two cases `takeSlopeSample` already treats as
+"not evidence of a new plane" - the foot references keep the last confirmed gradient for a bounded hold
+instead of the vertical; two full-stride contradictions (ground that really changed, or a tile field) still
+drop it at once, and a new consistent plane supersedes the held one. The incline cap is untouched (it already
+keeps its own hold). Opt-in: `reference.terrainSpeedCap.slopeHoldSeconds` (0 = off, today's behaviour), so the
+recipe and the G1 yaml do not move until it passes the flat gate and the slope guards.
