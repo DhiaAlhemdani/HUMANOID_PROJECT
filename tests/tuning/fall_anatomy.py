@@ -452,12 +452,33 @@ def sole_angle_fn():
     return angle
 
 
-terrain_slope, terrain_next, terrain_cap = sig("terrain/slope"), sig("terrain/next_touchdown"), sig("terrain/cap")
+# The terrain telemetry is in the solver stream (one row per solve), not the tracking stream: hold each
+# solve's value until the next one and sample that onto the window.
+S = d["solver"] if "solver" in d.files and d["solver"].size and "solver_names" in d.files else None
+scol = {n: i for i, n in enumerate(d["solver_names"])} if S is not None else {}
+
+
+def ssig(name):
+    if S is None or name not in scol or "t" not in scol:
+        return None
+    st = S[:, scol["t"]]
+    o = np.argsort(st)
+    st, x = st[o], S[o, scol[name]]
+    idx = np.searchsorted(st, tw, side="right") - 1
+    out = np.full(tw.shape, np.nan)
+    ok = idx >= 0
+    out[ok] = x[idx[ok]]
+    return out
+
+
+terrain_slope, terrain_next, terrain_cap = ssig("terrain/slope"), ssig("terrain/next_touchdown"), ssig("terrain/cap")
 if mode is not None and (terrain_slope is not None or feet):
     sole = sole_angle_fn()
-    print("\n-- terrain at the touchdowns: plane the foot references follow (angle along the heading, + = rising ahead) | planned next"
-          " touchdown height 50 ms before the switch | landing sole obs - plan z at the switch / +50 ms [cm]"
-          + (" | sole toe-up angle in the world at -50 / 0 / +50 ms [deg]" if sole else " (sole angle: needs mujoco, the MJCF and ground truth)"))
+    print("\n-- terrain at the touchdowns: plane the foot references follow (angle along the heading, + = rising ahead; 'none' = the feet"
+          " do not agree on one) | planned next touchdown height 50 ms before the switch | landing sole obs - plan z at the switch / +50 ms [cm]"
+          + (" | sole toe-up angle in the world at -50 / 0 / +50 / +100 ms [deg], landing foot then stance foot"
+             if sole else " (sole angle: needs mujoco, the MJCF and ground truth)")
+          + ("" if S is not None else "  [no solver stream in this npz: plane / next td unavailable]"))
     sw = np.flatnonzero(np.diff(mode) != 0) + 1
     widx = np.flatnonzero(w)
     for k in sw:
@@ -470,24 +491,31 @@ if mode is not None and (terrain_slope is not None or feet):
         f = landing[0]
         kb = max(0, k - int(round(0.05 / dt_med)))
         ka = min(len(tw) - 1, k + int(round(0.05 / dt_med)))
+        kc = min(len(tw) - 1, k + int(round(0.10 / dt_med)))
         line = f"  {tw[k]:7.2f}  {f}:"
-        if terrain_slope is not None and np.isfinite(terrain_slope[kb]):
+        plane_ok = terrain_slope is not None and np.isfinite(terrain_slope[kb])
+        if plane_ok and abs(terrain_slope[kb]) >= 0.01:
             line += f" plane {math.degrees(math.atan(terrain_slope[kb])):+5.1f} deg"
+        elif plane_ok:
+            line += " plane   none  "
         else:
-            line += " plane   flat/off"
+            line += " plane     n/a "
         if terrain_cap is not None and np.isfinite(terrain_cap[kb]):
-            line += f" (cap {terrain_cap[kb]:.2f})"
-        if terrain_next is not None and np.isfinite(terrain_next[kb]):
-            line += f" | next td {100 * terrain_next[kb]:+5.1f} cm"
+            line += f" (cap {terrain_cap[kb]:.2f})" if terrain_cap[kb] > 0 else " (cap none)"
+        if terrain_next is not None:
+            line += f" | next td {100 * terrain_next[kb]:+5.1f} cm" if np.isfinite(terrain_next[kb]) else " | next td  flat "
         zz, zpf = foot_z[f]
         if zz is not None and zpf is not None:
             line += f" | obs-plan z {100 * (zz[k] - zpf[k]):+5.1f} / {100 * (zz[ka] - zpf[ka]):+5.1f} cm"
         if sole:
-            angs = [sole(widx[i], f) for i in (kb, k, ka)]
+            angs = [sole(widx[i], f) for i in (kb, k, ka, kc)]
             line += " | sole " + " / ".join(f"{math.degrees(x):+5.1f}" for x in angs)
-            if terrain_slope is not None and np.isfinite(terrain_slope[kb]):
-                mis = angs[1] - math.atan(terrain_slope[kb])
-                line += f"  (vs plane {math.degrees(mis):+4.1f} deg: edge gap ~{1000 * 0.2 * abs(math.sin(mis)):3.0f} mm over a 20 cm sole)"
+            other = [g for g in feet if g != f]
+            if other:
+                line += " ; stance " + " / ".join(f"{math.degrees(sole(widx[i], other[0])):+5.1f}" for i in (kb, k, ka, kc))
+            ref = math.atan(terrain_slope[kb]) if plane_ok and abs(terrain_slope[kb]) >= 0.01 else 0.0
+            mis = angs[1] - ref
+            line += f"  (landing sole vs plane {math.degrees(mis):+4.1f} deg: edge gap ~{1000 * 0.2 * abs(math.sin(mis)):3.0f} mm over a 20 cm sole)"
         print(line)
 
 # ---- 3. torque peaks ------------------------------------------------------------------------------------

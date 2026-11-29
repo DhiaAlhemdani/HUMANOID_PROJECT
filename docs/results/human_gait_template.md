@@ -3091,6 +3091,19 @@ it makes is between (a) touchdown robustness - a late hold (`contactSync.lateWin
 the run 28 probe) for the crest and an earlier accepted contact for the lower kink - and (b) the
 sole's orientation at a tier change, if the angle read shows the 5 deg mismatch.
 
+**Sole-angle read, first pass (the plane column was read from the wrong stream - `terrain/*` is solver
+telemetry, fixed in the next commit - so only the soles count here).** omni's crest landing (36.31, right
+foot): sole +0.1 deg at -50 ms, **+2.7 at the switch, +7.2 at +50 ms** - the sole rotated toe-up 7 deg in
+the 100 ms the search ran, i.e. it was pivoting, not resting: a sole across the crest line (toe on the top,
+heel over the ramp, the planned CoP 2.3-2.6 cm behind centre) drops its heel toward the ramp exactly so.
+backward's crest stop (52.65, right foot): landing sole **-1.0 deg and still -1.0 at +50 ms** through the
+387 deg/s impulse - that sole did not slap; the next two landings read +3.5 -> +5.0 deg, so the stop
+straddles the crest with one foot on each tier and the stance (left) foot, planned CoP -8.9 cm (its heel
+edge), is the suspect for the impulse. turns' climb onset (36.38 / 37.11 / 37.83): soles **+2.8 -> +4.7,
++1.4 -> +3.1 -> +4.9, +4.2 -> +4.6 deg** - pitched toward the ramp before contact (the follow-slope
+orientation was active), landing 1.6-1.8 cm above the plan's ground. `fall_anatomy` 3b now reads the
+plane / next-touchdown / cap from the solver stream and prints both soles at -50 / 0 / +50 / +100 ms.
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
