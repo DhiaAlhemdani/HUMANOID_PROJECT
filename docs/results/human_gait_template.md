@@ -2911,7 +2911,46 @@ loaded, p1 ≥ 285, median ≥ 310) *and* `knee_ms` within 2° of 35 and `z_m` w
 that the damping stays out of the single support. Slope duty: the ramp bias is w (vx tan θ)² per DS
 node only (0.23 at w 30), the slope_5 suite is the guard once the flat says yes.
 
-**31 B (code, if C-E are inconclusive) - reference re-anchoring**: at every touchdown the height
+**31 C/D/E result (handover script, one run each, baseline `humanT29eH`).**
+
+| run | < 300 N | median | lowest (landing / rear) | p1 all DS | min all DS | advanced | knee_ms ° | hip_rom ° | z_m 0.5 / 0.8 | steady jerk | trans jerk max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| humanT29eH (baseline) | 9 | 315 | 175 (104 / 70) | 285 | 175 | 56 | 35.3 | 52.6 | 0.739 / 0.723 | 40.4 | 74.0 |
+| humanT29eH_2 | 11 | 316 | 266 (90 / 176) | 294 | 223 | 55 | 35.3 | 52.7 | 0.739 / 0.722 | 37.8 | 64.9 |
+| humanT31a (global vz 30) | 8 | 319 | 258 (150 / 108) | 286 | 243 | 39 | 44.1 | 56.0 | 0.734 / 0.721 | 31.7 | 57.2 |
+| **humanT31c (DS vz 30)** | **1** | **326** | **297 (163 / 134)** | **309** | **245** | 52 | 41.2 | 55.2 | 0.736 / 0.718 | 32.0 | 55.6 |
+| humanT31d (DS vz 100) | 24 | 306 | 266 (116 / 150) | 294 | 265 | 43 | 44.1 | 56.8 | 0.734 / 0.717 | 31.4 | 55.5 |
+| humanT31e (DS vz 100, window 0.12) | 24 | 306 | 246 (135 / 112) | 266 | 220 | 44 | 43.0 | 55.8 | 0.737 / 0.716 | 34.4 | 65.6 |
+
+31 C is the cleanest handover tail of any configuration measured so far: no double support under
+297 N in its first 60 ms (baselines 175 / 266, the floor of run 30 B was set at 245), p1 of all DS
+samples 309 against 285-294, the median *up* (326 against 315: the plan decelerates the descent in
+DS instead of letting the body drop), and at every one of its lowest phases the landing foot
+carries 148-172 N with the rear at 134-158 - the equal-split handover the T30b omni events had, at
+a healthy total. And it does it without putting the feet on schedule (`advanced` 52, baseline 56):
+the early foot is still early, the plan simply no longer dives on it, so the schedule effect of
+31 A was the single-support damping, not the cure. Weight 100 (31 D) overshoots like 31 B - median
+down to 306, 24 phases under 300, the body never descending in DS - and the touchdown window (31 E)
+is a dead end: concentrating weight 100 in the first 0.12 s makes a cliff at the window's end, p1
+266 and a 220 N sample, worse than the baseline. Do not retry windows.
+
+The cost 31 C still pays: `knee_ms` 35 → 41° (+5 at 0.4, +7 at 0.5, +6 at 0.8), `hip_rom` +2.6°,
+`z_m` −3 mm at 0.5 and −5 mm at 0.8 m/s. Less than the global weight's +9°, but the same thing: with
+vz priced through a double support that is 35 % of the stride at 0.5 m/s, the plan finishes the
+vault's descent before the switch by vaulting less, and the pelvis rides flatter and lower. The
+human pattern is not vz = 0 in double support - the body arrives descending and the landing foot
+brakes it (Σ > m g, the loading-response peak); what the human never does is *accelerate* down in
+DS, which is the 30 B floor's statement (acceleration), not this cost's (velocity). 30 B held the
+flat tail with the template scores unchanged and was parked only for the slope falls, which were
+never read with `fall_anatomy` and sit on the ramp kinks (thread 2) - a possibility to keep open:
+the floor was right on the flat and the kink reference is what broke it on the ramps.
+
+**Next: the dose ladder below 30** (`humanT31f` 8, `humanT31g` 15), one handover run each. Read:
+the tail (lowest phase, p1, median) against knee_ms; the acceptance is p1 ≥ 300 with knee_ms within
+2° of 35. If the curve does not offer that point, the velocity cost is the wrong statement and the
+work moves to the floor's slope failure (thread 2's kinks) rather than to more vz weights.
+
+**31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
 the plan's landing-foot load share conditioned on the whole-body layer's contact detection, the rule

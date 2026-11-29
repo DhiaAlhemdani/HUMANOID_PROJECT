@@ -24,6 +24,8 @@ copies under `tuning_results/` kept disappearing between sessions. Pass the path
 | `humanT31c.yaml` | humanT29 + `costs.doubleSupportVerticalVelocityWeight` 30 (run 31 C: the vz damping of 31 A on the double-support nodes only - `WbIdDoubleSupportVerticalVelocityCost`; 31 A/B removed the dip but also the single-support vault, knee_ms 35 → 44/46°) |
 | `humanT31d.yaml` | humanT31c with weight 100 (dose) |
 | `humanT31e.yaml` | weight 100 in the first 0.12 s after each planned touchdown only (`doubleSupportVerticalVelocityWindow` 0.12, weight scale (1 − τ/window)²) |
+| `humanT31f.yaml` | humanT31c at weight 8 (dose ladder below 30: 31c cleaned the tail - lowest DS Σ 297 N, p1 309 - but knee_ms 35 → 41°, z_m −3..−5 mm; 31d/e worse on both counts) |
+| `humanT31g.yaml` | humanT31c at weight 15 |
 | `humanT30c.yaml` | humanT30b + `minTotalLoadRatio 0.85` (278 N, −1.5 m/s²; for the case that 0.75 is not enough) |
 | `humanT24f.yaml` | humanT24e + a smaller planned support polygon: `contactGeometry.rectangle [0.05, -0.05, 0.02, -0.02]` (from +-0.09 / +-0.03), WB-ID CoP clip 0.06 / 0.025 (run 24 E: edge landings) |
 
@@ -48,5 +50,7 @@ tests/tuning/make_config.py config/tuning/humanT31b.yaml --in config/tuning/huma
 tests/tuning/make_config.py config/tuning/humanT31c.yaml --in config/tuning/humanT29.yaml "ocs2.costs.doubleSupportVerticalVelocityWeight=30.0" "ocs2.costs.doubleSupportVerticalVelocityWindow=0.0"
 tests/tuning/make_config.py config/tuning/humanT31d.yaml --in config/tuning/humanT29.yaml "ocs2.costs.doubleSupportVerticalVelocityWeight=100.0" "ocs2.costs.doubleSupportVerticalVelocityWindow=0.0"
 tests/tuning/make_config.py config/tuning/humanT31e.yaml --in config/tuning/humanT29.yaml "ocs2.costs.doubleSupportVerticalVelocityWeight=100.0" "ocs2.costs.doubleSupportVerticalVelocityWindow=0.12"
+tests/tuning/make_config.py config/tuning/humanT31f.yaml --in config/tuning/humanT29.yaml "ocs2.costs.doubleSupportVerticalVelocityWeight=8.0"
+tests/tuning/make_config.py config/tuning/humanT31g.yaml --in config/tuning/humanT29.yaml "ocs2.costs.doubleSupportVerticalVelocityWeight=15.0"
 tests/tuning/make_config.py config/tuning/humanT24f.yaml --in config/tuning/humanT24e.yaml "ocs2.model.contactGeometry.rectangle=[0.05, -0.05, 0.02, -0.02]" control.wholeBody.soleHalfLength=0.06 control.wholeBody.soleHalfWidth=0.025
 ```
