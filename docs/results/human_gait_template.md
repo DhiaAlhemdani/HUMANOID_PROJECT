@@ -2660,3 +2660,16 @@ Two things kept it from a scored win:
 Also to confirm the mechanism, not just the outcome: `switch_load.py` on humanT30b_1__speeds at the
 touchdowns of its 0.8 → 0.5 ramp - the plan's Σ fz at +0..+45 ms should now read ≥ 245 N where T27Fb /
 T29eF read 170–230, and the landing foot's handover resets should be climbed within one solve.
+
+**Baseline re-run on the same machine state (`humanT29eF_now`, speeds only), two corrections.**
+Solve rate 42.7 Hz - the same as humanT30b_1's first script (42.6) and well above the 32–36 of the later
+T30b scripts, so a fresh process with the floor costs nothing; the decay is across a session (with
+`sqpIteration 1` a one-row constraint cannot change the per-solve work). The guard verdict stays open
+only for a back-to-back full baseline suite showing the same decay. More important: the baseline's
+0.8 → 0.5 segment **without** its near-fall reads 49.1 / 0.827 / 270 - the same as T30b's 47.8 / 52.6 /
+47.5. The "−35 %" above is the near-fall leaving the baseline number, not a smoother transition. What the
+floor changes is the tail: in four baseline-recipe runs of that segment two had an event (T27Fb fell,
+T29eF near-fall; T27F and this re-run quiet), in three T30b runs none. Suggestive at n = 3, not proof -
+the mechanism check with `switch_load.py` (plan Σfz ≥ 245 N at +0..+45 ms on T30b's touchdowns) is what
+turns it into evidence, and the thing to look for is whether the handover resets are still there and
+simply priced away, or whether the plan now holds the rear foot longer.
