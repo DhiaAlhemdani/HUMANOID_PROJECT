@@ -3405,3 +3405,55 @@ hypothesis is wrong and 32 C should not run. 31f is not layered on until 32 C ha
 "estimator height error > 2 cm" first-anomaly band is now applied only when the estimator's plan-frame z and
 the world z agree to a tier's worth (median offset ≤ 2 cm and range ≤ 10 cm in the window); on terrain
 `fall_anatomy.py` prints the offset as a note instead (the 52.6 cm "peak" was the plateau).
+
+### Run 32 B⁗ - the two slope_10 reads: turns *is* the latch (via a fitter that read none for 1.5 s while yawing on the ramp); stops is a first-step fall on the flat, 1.3 m before the ramp
+
+(`fall_anatomy.py` defaults - the recorded fall; `score_suite` reports falls in script time = sim − settle,
+`fall_anatomy` in sim time: 2.6 s script = 20.0 s sim, 36.5 s = 53.5 s.)
+
+**stops (`ramp -> vx +0.5`, fell 20.0 s sim).** Not the ramp: the ramp starts at x = 1.5 m (`g1_slope_10.xml`
+ramp_up centre 4.51, half-length 3.05) and the robot stood at x ≈ 0 from 17.1 to 19.0 s (soles 0.0, pitch 0.8°),
+weight-shifted 19.0-19.5, swung the left foot at 19.50 and put the right foot down at 19.97 - its **first step**,
+17.5 cm ahead, base vx 0.37 m/s (the command had ramped to 0.5 while it still stood). The touchdown is clean
+(plane none, cap none, sole +0.4 → 0.0, z 0.0 at the switch, plan fz landing/other 149/248 → 143/133 at +20 ms),
+and **60 ms later the TRUE pitch rate is 548°/s**: pitch 0.8 → 15 → 32 → 42° at +50 / +100 / +200 ms. At +50 ms
+the top torques are 25 / 11 / 11 Nm with joint errors of 0.30 (waist pitch) / 0.20 (hip pitches) rad - the trunk
+rotated 15° in 50 ms with the actuators barely loaded; the landing sole reads −1.1 / −3.7° (heel rising, the foot
+rolling onto its toe), the stance sole stays 0.0. The plan then throws 360 N / +144 N fx at the rear foot
+(+100 ms) and −9 N at +150 ms, the left foot lands at 20.69 on the ramp foot of nothing in particular (sole +5.2,
+cap 0.20 - the "terrain steps 2" are this), 315 → 568 N, and it goes over (roll 66° at 20.7). **Nothing here is
+a stance normal** - both latched normals were vertical on flat ground, identical to `plane` - and the same
+script's first step is clean in `humanT32b_1` (flat scene) and in every flat run before it. A 548°/s impulse
+60 ms after a clean landing with the joints unloaded is not something the controller produced; the replay
+(`render_replay.py`, VIDEO) and a repeat of the single script decide whether it is a contact event in the
+slope_10 scene or a one-off. Until then stops is **unexplained, not attributed** to 32 B.
+
+**turns (`ramp -> vx +0.4 w 0` after `hold 0.4 / w −0.5`, fell 53.5 s sim).** The robot is on the 10° ramp,
+turning: three consecutive touchdowns 51.05 R / 51.76 L / 52.49 R read **plane none (cap 0.20)** while every sole
+sits at **+9.6 … +10.0°** (landing) and **+10.0 / +9.9 / +9.3°** (stance) - both feet on the ramp, the fitter
+unable to agree on a plane for 1.5 s because the feet are at different heights along a heading that is swinging
+(the sole angle "along the heading" falling 10.0 → 9.3 → 7.8° is the yaw: cos⁻¹(7.8/10) ≈ 39° off the ramp axis
+by 53.2). Landings 1.9 / 1.6 cm high with slow loading (73 → 158 N over 100 ms; 57 → 99 N), "next td flat" on
+a 10° slope. **Under `latched`, each of those feet latched the vertical** and was held to it for its whole
+stance on a 10° surface. At 53.20 L the plane has converged to **+8.5°** (next td +2.6 cm) - the landing is
+planned on the ramp while the right stance foot is still latched vertical: its sole rolls 9.3 → 7.8 → 7.5°
+(the ankle pulling it off the ramp; right_ankle_pitch at **50 / 50 Nm** from 53.30), the plan puts **−43 / 1 / 1 /
+10 N** on the new left foot at +20 / +60 / +100 / +150 ms and **320 → 466 → 580 N** on the right, hip roll 75 → 90
+Nm, roll 2.4 → 5.2 → 15.9 → 29.7° at 53.23 / 53.28 / 53.33 / 53.38, pitch 0.6 → 21 → 42° - over the right foot
+in 200 ms. Confirmed: **the latched normal held a loaded sole against the ramp at the moment the plane finally
+read it**, and the recipe (`plane`) survives exactly this because it re-targets the stance foot to +8.5° at
+that solve. Under `tier` the right sole at 7.8° is within 2° of the new +8.5° plane → it adopts the plane at
+that solve → `plane`'s behaviour at the one solve that mattered, `latched`'s at the crests.
+
+**Two findings, not one.** (1) The latch is wrong whenever the plane *catches up* under a loaded foot (onset,
+or here a fitter that was blind for 1.5 s) - 32 C `tier` is the answer to that and goes to the gate. (2) The
+plane fitter reads none while the robot yaws on a slope (three touchdowns, both soles at 10°): a defect of its
+own, in `plane` mode too (landings 1.6-1.9 cm high with "next td flat" on a 10° ramp are the cost the recipe
+pays). That is the thread after 32 C - the fitter under yaw (fit the plane in the world, not along the
+heading; or keep the last agreed plane while the feet disagree instead of dropping to none).
+
+**Gate for 32 C, amended.** Because stops is unattributed: `tier` is identical to `latched` and `plane` on the
+flat, so if `humanT32c_S10` stops falls at 2.6 s again the event is systematic in the slope_10 scene and must be
+read on its own (video); if it does not, it was a one-off. Either way it does not count against or for 32 C.
+Pass: flat plane-identical; slope_5 crests clean (3b); slope_10 turns survives, omni not earlier than 9.4 s,
+stops read against `humanT29eS10n`'s 8.6 s only if the first step is clean.
