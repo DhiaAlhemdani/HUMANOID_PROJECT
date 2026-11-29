@@ -295,9 +295,14 @@ scalar_t maxOffset = 0.6;
    *     phase; the next landing is planned on the current plane. Flat ground is unchanged (the vertical).
    *   Measured (32 A, rejected on flat: the levelling of a heel-struck sole is lost and the 0.8 -> 0.5 brake
    *     fails): a foot keeps the sole normal it measures at the solve start.
+   *   Tier (32 C): Latched, and when the plane has moved by more than 1 deg since the latch the foot adopts the
+   *     new plane iff its measured sole is within 2 deg of it (the ground already put the foot there - no
+   *     re-targeting error), else keeps the latched normal (it is on the old tier). The measured sole is only
+   *     ever the arbiter between two plane normals, never the target, so flat ground is unchanged.
+   *     (Latched alone held a 10 deg ramp's first foot level for a whole stance: slope_10 falls.)
    * Solver thread only.
    */
-  enum class StanceNormalMode { Plane, Latched, Measured };
+  enum class StanceNormalMode { Plane, Latched, Measured, Tier };
   void setStanceNormalMode(StanceNormalMode mode) { stanceNormalMode_ = mode; }
   StanceNormalMode stanceNormalMode() const { return stanceNormalMode_; }
   //! [m] the plane height the last solve planned for the next touchdown (diagnostics; NaN while flat).

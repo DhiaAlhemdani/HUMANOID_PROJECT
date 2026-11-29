@@ -455,9 +455,10 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.maxTerrainHeightStep = p.reference.groundHeight.maxStepPerSolve;
   config.followSlope = p.reference.groundHeight.followSlope;
   config.stanceNormalMode = p.reference.groundHeight.stanceNormalMode;
-  if (config.stanceNormalMode != "plane" && config.stanceNormalMode != "latched" && config.stanceNormalMode != "measured") {
+  if (config.stanceNormalMode != "plane" && config.stanceNormalMode != "latched" && config.stanceNormalMode != "measured" &&
+      config.stanceNormalMode != "tier") {
     throw std::invalid_argument("[whole_body_inverse_dynamics_mpc_config_builder] reference.groundHeight.stanceNormalMode must be "
-                                "plane, latched or measured (got '" + config.stanceNormalMode + "')");
+                                "plane, latched, measured or tier (got '" + config.stanceNormalMode + "')");
   }
   if (config.followSlope && !(config.useTerrainHeightEstimate && config.terrainSpeedCap.enabled)) {
     throw std::invalid_argument(

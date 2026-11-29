@@ -144,9 +144,9 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
 
 
 class StanceNormalModeContractTest(unittest.TestCase):
-    """Run 32: what normal a foot already on the ground is held to - plane (default) / latched (32 B) / measured (32 A)."""
+    """Run 32: what normal a foot already on the ground is held to - plane (default) / latched (32 B) / measured (32 A) / tier (32 C)."""
 
-    MODES = ("plane", "latched", "measured")
+    MODES = ("plane", "latched", "measured", "tier")
 
     def test_schema_key_defaults_to_plane_and_the_shipped_files_are_plane(self):
         key = SCHEMA["ocs2"]["reference"]["groundHeight"]["stanceNormalMode"]
@@ -159,7 +159,7 @@ class StanceNormalModeContractTest(unittest.TestCase):
     def test_candidates_are_the_shipped_recipe_plus_the_mode(self):
         shipped = yaml.load((ROOT / "config/tuning/humanT29.yaml").read_text(), Loader=UniqueLoader)[NAME]["ros__parameters"]
         self.assertEqual(shipped["ocs2"], PARAMS["ocs2"])  # humanT29 is the shipped recipe
-        for name, mode in (("humanT32a", "measured"), ("humanT32b", "latched")):
+        for name, mode in (("humanT32a", "measured"), ("humanT32b", "latched"), ("humanT32c", "tier")):
             candidate = yaml.load((ROOT / f"config/tuning/{name}.yaml").read_text(), Loader=UniqueLoader)[NAME]["ros__parameters"]
             self.assertEqual(candidate["ocs2"]["reference"]["groundHeight"]["stanceNormalMode"], mode, name)
             trimmed = dict(candidate["ocs2"])
@@ -170,12 +170,13 @@ class StanceNormalModeContractTest(unittest.TestCase):
 
     def test_builder_validates_and_the_interface_hands_it_to_the_reference_manager(self):
         self.assertIn("config.stanceNormalMode = p.reference.groundHeight.stanceNormalMode;", BUILDER)
-        self.assertIn('config.stanceNormalMode != "plane" && config.stanceNormalMode != "latched" && config.stanceNormalMode != "measured"', BUILDER)
+        self.assertIn('config.stanceNormalMode != "plane" && config.stanceNormalMode != "latched" && config.stanceNormalMode != "measured" &&\n'
+                      '      config.stanceNormalMode != "tier"', BUILDER)
         self.assertIn('std::string stanceNormalMode = "plane";', INTERFACE_H)
         self.assertIn("referenceManagerPtr_->setStanceNormalMode(", INTERFACE_CPP)
-        for mode in ("Latched", "Measured", "Plane"):
+        for mode in ("Latched", "Measured", "Tier", "Plane"):
             self.assertIn(f"SwitchedModelReferenceManager::StanceNormalMode::{mode}", INTERFACE_CPP)
-        self.assertIn("enum class StanceNormalMode { Plane, Latched, Measured };", REFMGR_H)
+        self.assertIn("enum class StanceNormalMode { Plane, Latched, Measured, Tier };", REFMGR_H)
 
     def test_contact_normal_prefers_the_held_stance_normal_over_the_plane(self):
         start = REFMGR_H.index("vector3_t getContactNormal(size_t foot, scalar_t time) const {")
@@ -208,8 +209,18 @@ class StanceNormalModeContractTest(unittest.TestCase):
         out_of_contact = update.index("if (!contacts[foot]) {")
         self.assertIn("stanceNormalHeld_[foot] = false;", update[out_of_contact:out_of_contact + 200])
         # Measured: the contact frame's z axis (what rotationMatrixDistanceToPlane compares); a sole far from level is not held.
-        self.assertIn("normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);", update)
+        self.assertIn("vector3_t n = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);", update)
+        self.assertIn("normal = soleNormal(foot);", update)
         self.assertIn("normal(2) < 0.5", update)
+        # Tier: the latched normal unless the plane moved > 1 deg AND the sole is within 2 deg of the new plane; the
+        # sole only arbitrates (the adopted normal is the plane's), FK runs only when the plane moved.
+        self.assertIn("constexpr scalar_t kTierPlaneChangeCos = 0.99985;", update)
+        self.assertIn("constexpr scalar_t kTierAgreeCos = 0.99939;", update)
+        self.assertIn("if (tier && normal.dot(planeNormal) < kTierPlaneChangeCos) {", update)
+        self.assertIn("if (sole.allFinite() && sole(2) > 0.5 && sole.normalized().dot(planeNormal) >= kTierAgreeCos) {", update)
+        tier = update.index("if (tier && normal.dot(planeNormal) < kTierPlaneChangeCos) {")
+        self.assertIn("normal = planeNormal;", update[tier:tier + 700])
+        self.assertNotIn("normal = sole", update[tier:tier + 700])
         # Held until the end of the contact phase that contains the solve start, not into the next landing.
         self.assertIn("if (!modeNumber2StanceLeg(modes[e + 1])[foot]) {", update)
         self.assertIn("until = eventTimes[e];", update)

@@ -97,6 +97,7 @@ WbIdMpcInterface::WbIdMpcInterface(Config config, bool setupOCP)
   referenceManagerPtr_->setSlopeFootReference(config_.followSlope);
   referenceManagerPtr_->setStanceNormalMode(config_.stanceNormalMode == "latched"    ? SwitchedModelReferenceManager::StanceNormalMode::Latched
                                             : config_.stanceNormalMode == "measured" ? SwitchedModelReferenceManager::StanceNormalMode::Measured
+                                            : config_.stanceNormalMode == "tier"     ? SwitchedModelReferenceManager::StanceNormalMode::Tier
                                                                                      : SwitchedModelReferenceManager::StanceNormalMode::Plane);
 
   if (config_.initialState.size() != static_cast<Eigen::Index>(mpcRobotModelPtr_->getStateDim())) {

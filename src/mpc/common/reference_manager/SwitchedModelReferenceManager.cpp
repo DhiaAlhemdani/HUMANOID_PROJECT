@@ -1040,12 +1040,25 @@ void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const
   const scalar_t gy = slopeGradientY_.load();
   const vector3_t planeNormal = (gx != 0.0 || gy != 0.0) ? vector3_t(-gx, -gy, 1.0).normalized() : vector3_t(0.0, 0.0, 1.0);
   const bool measured = stanceNormalMode_ == StanceNormalMode::Measured;
-  if (measured) {
+  const bool tier = stanceNormalMode_ == StanceNormalMode::Tier;
+  // Tier: a changed plane is adopted for a held foot only when the sole the foot actually has agrees with it
+  // (the ground has already put the foot on that plane, so the re-target carries no error); a sole that still
+  // agrees with the latched normal is on the old tier and keeps it. Degrees, as cosines.
+  constexpr scalar_t kTierPlaneChangeCos = 0.99985;  // 1 deg: below this the plane has not moved, no FK
+  constexpr scalar_t kTierAgreeCos = 0.99939;        // 2 deg: the sole is on the plane
+  bool fkDone = false;
+  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
+  auto soleNormal = [&](size_t foot) {
     const auto& model = pinocchioInterface_.getModel();
     auto& data = pinocchioInterface_.getData();
-    pinocchio::forwardKinematics(model, data, mpcRobotModelPtr_->getGeneralizedCoordinates(initState));
-  }
-  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
+    if (!fkDone) {
+      pinocchio::forwardKinematics(model, data, mpcRobotModelPtr_->getGeneralizedCoordinates(initState));
+      fkDone = true;
+    }
+    const auto frameId = model.getFrameId(contactNames[foot]);
+    vector3_t n = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
+    return n;
+  };
   for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
     if (!contacts[foot]) {
       stanceNormalUntil_[foot].store(kNone);
@@ -1056,10 +1069,7 @@ void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const
     if (measured) {
       // The contact frame's z axis is what the stance orientation equality compares with the normal
       // (rotationMatrixDistanceToPlane), so this normal makes that tilt zero at the solve start by construction.
-      const auto& model = pinocchioInterface_.getModel();
-      auto& data = pinocchioInterface_.getData();
-      const auto frameId = model.getFrameId(contactNames[foot]);
-      normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
+      normal = soleNormal(foot);
       // A sole more than 60 deg from level is not standing on anything the constraint should hold: plane normal.
       if (!normal.allFinite() || normal(2) < 0.5) {
         stanceNormalUntil_[foot].store(kNone);
@@ -1068,10 +1078,19 @@ void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const
       }
       normal.normalize();
     } else if (stanceNormalHeld_[foot]) {
-      // Latched: the normal that stood when this contact began stays; only the phase end is refreshed.
+      // Latched / tier: the normal that stood when this contact began stays; only the phase end is refreshed.
       normal = vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
+      if (tier && normal.dot(planeNormal) < kTierPlaneChangeCos) {
+        // The plane moved since the latch (a tier change, or the fit converging). Ask the sole: on the new
+        // plane -> adopt it (the equality then agrees with the ground); on the latched normal, in between, or
+        // unreadable -> keep what stands.
+        const vector3_t sole = soleNormal(foot);
+        if (sole.allFinite() && sole(2) > 0.5 && sole.normalized().dot(planeNormal) >= kTierAgreeCos) {
+          normal = planeNormal;
+        }
+      }
     } else {
-      // Latched, first solve of this contact (or of the controller): the plane as read now.
+      // Latched / tier, first solve of this contact (or of the controller): the plane as read now.
       normal = planeNormal;
     }
     // Until the end of the contact phase that contains the solve start; the next phase (after a swing) is a new

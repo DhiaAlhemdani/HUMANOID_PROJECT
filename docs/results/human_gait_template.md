@@ -3323,3 +3323,83 @@ orientation and the fitter's convergence), after the gate.
 6.9° pitch_pp is) and `humanT32b_S5__omni --segment 'ramp -> vx +0.2 vy +0.1 w +0.0'` (pitch_pp 8.6°).
 Tooling note: the "estimator height error > 2 cm, peak 52.6 cm" first-anomaly line is the plateau height
 (the estimator is in the plan frame), not an estimator fault - to be silenced on terrain.
+
+### Run 32 B‴ - the slope_10 gate: humanT32b *fails* (3 falls, one of them new); the two owed slope_5 reads confirm the landing family
+
+**The two slope_5 reads first** (`humanT32b_S5`, both pasted before the gate ran). backward `hold vx -0.2`
+(48.85-52.74 s, the far crest, pitch_pp 6.9°): 49.55 / 50.27 / 50.99 plane none, soles ≤ 1°, nothing. 51.71 R
+plane **none** (the plateau's end: the fitter has no tier yet), landing sole −1.0 / −1.0 / +1.8 / **+5.0** at
+−50 / 0 / +50 / +100 ms, stance L 0.0 throughout; pitch −1.1 → 3.8°, **171°/s** at 51.787, plan fx on the
+landing foot +80 N at +100 ms. 52.43 L plane +2.9°, sole → +5.0, pitch 0.7 → 5.3° - the touchdown 32 B″
+already read. So the 6.9° is the *first* step onto the far ramp (51.71), before the plane has any tier at all,
+and the second (52.43) on the half-converged plane; the stance sole sits still both times. Same family, one
+step earlier: **a level sole landing on a +5° incline the plane has not learned.** omni `ramp -> vx +0.2 vy +0.1`
+(37.97-41.84 s, pitch_pp 8.6°): all five touchdowns plane none, soles 0.0, no searches - the flat tier past the
+descent. The kink is 38.47 L (pitch 1.2 → 7.8°, 90°/s, the *other* foot's plan fz 238 → 170 N, cmd_q knee
+jump 0.060 rad/sample) and 39.16 R at base vx −0.06 (a stop-and-go step, foot −0.9 cm ahead of plan): a
+flat-tier step-timing / load event, not terrain, not a stance normal. waist_pitch at 86 % and
+left_shoulder_pitch at 100 % of limit at 41.54 are the arm-swing saturation the flat suite already shows at
+this command. Neither read changes the 32 B″ verdict: on slope_5 the latch is clean and what remains is the
+landing.
+
+**The gate: `TERRAIN=slope_10 run_suite.sh humanT32b_S10 config/tuning/humanT32b.yaml humanT29eS10` → guards-fail,
+3 falls.**
+
+| script | humanT32b_S10 | shipped recipe on slope_10 |
+|---|---|---|
+| speeds | survived, steady jerk 27.5 | 27.7 (`humanT29eS10`) |
+| lateral | survived, steady jerk 20.3 | - |
+| backward | survived, steady jerk 24.8 | 27.7 (`humanT29eS10`) |
+| **turns** | **FELL 36.5 s**, `ramp -> vx +0.4 w 0` after `hold 0.4 / w −0.5`, trunk tilt 0.80; the mirrored segment one block earlier (`ramp -> 0.4 / w 0` after `hold 0.4 / w +0.5`) survived with pitch_pp 29.7° / jerk 111; 5 searches, longest 60 ms | **no fall** in either baseline (`humanT29eS10` does not run turns; `humanT29eS10n` survived it) |
+| **stops** | **FELL 2.6 s**, `ramp -> vx +0.5`, roll_pp 102°, cap 38 % @ 0.21, terrain steps 2 - the first ramp onset | `humanT29eS10n` fell at 8.6 s |
+| **omni** | **FELL 8.9 s**, `ramp -> vx +0.3 w +0.4`, roll_pp 72° | `humanT29eS10n` fell at 9.4 s |
+
+The comparison printout's "baseline falls 0" is `humanT29eS10`, which holds only `speeds` and `backward` (the
+correction note under run 30 B); the like-for-like six-script baseline is `humanT29eS10n` (stops 8.6 s, omni
+9.4 s, turns survived) - `python3 tests/tuning/compare_suite.py tuning_results humanT29eS10n humanT32b_S10 --scripts …`
+is the honest table. Against it: omni is a wash (8.9 vs 9.4 s, the same segment), stops is **earlier** (2.6 vs
+8.6 s - on the first ramp onset instead of the first stop on the ramp), and turns is **a fall the recipe does
+not have**. The surviving scripts are within noise. **humanT32b does not pass "not worse than shipped": it
+stays HELD, `plane` stays the recipe.** The v_err_max 0.700 / trans tau_rate 996 / steady_arm_acc 3.36 guards
+are the falls, not separate findings.
+
+**Why the latch that is right at a 5° crest is wrong at a 10° onset - a hypothesis the 3b must confirm.** The
+latch holds the plane normal that stood at the touchdown. At a crest that is the right thing: the loaded sole
+is on the old tier and the plane's flip describes the *other* foot's ground. At a ramp onset it is the wrong
+thing: the first foot onto the ramp lands while the plane still reads none (every 3b so far: the plane learns
+a tier one to two double supports *after* the first foot is on it), the ground rolls the sole onto the ramp
+in ~100 ms, and the latch then holds the stance orientation equality (gain 100) to *level* for the whole
+contact phase - 400-600 ms of the ankle pulling a loaded sole off a 10° incline. `plane` mode lets go of that
+as soon as the fitter flips (≈ 100-300 ms); on 5° the ankle can carry the disagreement that long (slope_5
+stops / omni did not fall), on 10° it cannot. stops at 2.6 s with "terrain steps 2" and a 102° roll is the
+extreme case - the very first ramp step, the plane flipping during the stance, the latched foot still level.
+turns at 36.5 s would be the same with yaw: a foot latched on one tier's plane while the body turns onto the
+other. Reads to confirm: `fall_anatomy.py … humanT32b_S10__stops --segment 'ramp -> vx +0.5 vy +0.0 w +0.0'`
+(expect: plane none → +10° during the first stance, the loaded sole at +10° by +100 ms, ankle pitch at or
+near its 50 Nm, the body rolling as the sole is levered) and
+`humanT32b_S10__turns --segment 'ramp -> vx +0.4 vy +0.0 w +0.0'` (second occurrence, 36.5 s).
+
+**32 C reopened, as `tier` - but not the 32 B′ design.** 32 B″ dropped `tier` because the slope_5 3b showed no
+stance-normal kink left; slope_10 shows the latch itself *is* one, at onsets. The 32 B′ design (`plane` + latch
+the *measured* sole once under conditions) is not taken up: it puts the measured sole into the target, which is
+what sank 32 A. The 32 C that is built (`humanT32c.yaml`, `stanceNormalMode: tier`) is **latched, with the
+measured sole as the arbiter between two plane normals, never the target**: on every solve a held foot keeps
+its latched normal unless the plane has moved by more than 1° since the latch; then, iff the foot's measured
+sole is within 2° of the *new* plane, the foot adopts the new plane (the ground has already put it there, so
+the re-target carries no error); a sole that still sits on the latched normal, or in between, or unreadable
+(> 60° from level) keeps the latched normal (it is on the old tier). Cases: 31f's crest (loaded sole on the
+flat top, plane flipping to +5°): sole 0° vs plane +5° → disagrees → keeps level - exactly 32 B. The 32 B″
+climb crest (L lands at −4.5° planned on the ramp, rolled flat in 100 ms, plane then flips to none): sole 0°
+agrees with none → adopts - no error because the sole is already there. The 10° onset (first foot lands under
+plane none, rolled to +10°, plane flips +5 → +8 → +10°): the sole agrees once the plane is within 2° → adopts
+the ramp - what `plane` does, one or two solves later. Flat ground: the plane never moves > 1° → identical to
+`latched`, which is identical to `plane`. Cost: forward kinematics only on solves where a held foot's plane
+has moved (none on the flat; a handful per tier change). The one-degree re-check hysteresis means an adopted
+intermediate plane (+4.2°) is not refreshed to +5° - sub-degree, accepted.
+
+**Gate for humanT32c:** flat vs `humanT29eF` (must be plane-identical: 0 falls, all within noise), slope_5 vs
+`humanT29eS5` (the crests must stay as clean as 32 B: 3b on backward `ramp -> 0` and omni `ramp -> 0.6`), then
+slope_10 vs `humanT29eS10n` (stops / omni not earlier than 8.6 / 9.4 s, turns survives). Order: the two
+humanT32b_S10 3b reads first - if the stops read does *not* show the latched sole held level on the ramp, the
+hypothesis is wrong and 32 C should not run. 31f is not layered on until 32 C has a verdict. The estimator
+height-error anomaly on terrain (`fall_anatomy.py` l.231) is still to be silenced.

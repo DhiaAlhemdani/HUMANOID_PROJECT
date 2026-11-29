@@ -147,8 +147,8 @@ class WbIdMpcInterface final : public RobotInterface {
     scalar_t maxTerrainHeightStep = 0.01;
     //! Foot references follow the incline the cap reads (SlopeFootReference.h); needs both of the above on.
     bool followSlope = false;
-    //! Run 32: the contact normal of a foot already on the ground - "plane" (default), "latched", "measured"
-    //! (SwitchedModelReferenceManager::StanceNormalMode).
+    //! Run 32: the contact normal of a foot already on the ground - "plane" (default), "latched", "measured",
+    //! "tier" (SwitchedModelReferenceManager::StanceNormalMode).
     std::string stanceNormalMode = "plane";
 
     std::vector<TaskSpaceCostConfig> taskSpaceCosts;

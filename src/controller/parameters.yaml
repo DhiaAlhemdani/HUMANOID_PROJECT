@@ -567,9 +567,13 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             incline the cap reads now, for both feet (run 25 C) - at a tier change that re-targets a loaded sole
             one or two solves after the touchdown and puts it on its edge. latched: a foot keeps the plane normal
             that stood when its contact began, for the whole contact phase; the next landing is planned on the
-            current plane; flat ground unchanged. measured: a foot keeps the sole normal it measures at the solve
-            start (32 A, rejected on flat: a heel-struck sole is no longer levelled).",
-            validation: {one_of<>: [["plane", "latched", "measured"]]}}
+            current plane; flat ground unchanged (32 B: fixed the 5 deg crests, but held a 10 deg ramp's first
+            foot level for a whole stance - slope_10 falls). measured: a foot keeps the sole normal it measures
+            at the solve start (32 A, rejected on flat: a heel-struck sole is no longer levelled). tier: latched,
+            and a plane that has moved > 1 deg since the latch is adopted iff the measured sole is within 2 deg
+            of it (the ground already put the foot there), else the latched normal stands; the sole only
+            arbitrates between plane normals, it is never the target (32 C).",
+            validation: {one_of<>: [["plane", "latched", "measured", "tier"]]}}
       terrainSpeedCap:
         enabled: {type: bool, default_value: false, description: "Blind terrain speed cap (TerrainSpeedCap.h): when
             both feet are in contact, a sole-height difference of at least stepKnots[i] marks the ground as uneven
