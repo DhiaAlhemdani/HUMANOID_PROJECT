@@ -3003,6 +3003,34 @@ cost takes in exchange for a handover with no dive in 253 switches. Accepted as 
 yet as the recipe: the second flat run and the slope_5 suite (vz_ref = 0 on a slope, the cost's
 known bias) decide.
 
+**Flat run 2 (`humanT31f_2`)** repeats run 1 to the decimal: 0 falls, steady jerk 27.8 / acc_hf
+0.442 / tau_rate 156, transition jerk mean 33.7 and max 58.1, hl_leg 11.43, arm_amp 5.52, z_m
+0.744 / 0.738 / 0.721, **knee_ms 35.7 again** (+3.1° is the cost, not noise). Tail: 256 double
+supports, none under 245 N in the first 60 ms, lowest 275 N (`stops` 39.90 s, the third start
+from standing, +4.9° - the first-step family again), medians 325-344. The flat verdict holds on two
+runs: the dive is gone, the steady metrics improve, the template pays 3° of knee.
+
+**slope_5 (`humanT31f_S5` vs `humanT29eS5`): guards-fail.** One fall - `omni`, 19.6 s after the
+command, the 0.6 m/s segment over the crest (the baseline's own 1-in-2 event: `humanT29eS5_2` fell
+there at 26.2 s, `humanT29eS5` survived it at jerk 70.5), so one sample cannot say whether the cost
+made it likelier. But the kinks are visibly worse in the surviving scripts: `backward`'s final stop
+on the crest pitched 17.4° (baseline segment jerk 22.6 → 36.4, acc_hf 0.46 → 0.71, cap 1 → 84 %),
+`turns`' climb onset while turning 39 / 35 → 67 / 60 (ramp / hold jerk, z_m 0.793 → 0.805), the
+`speeds` stop on the lower kink 5.4° and 23 → 30. On the uniform ramp sections the candidate is
+equal or better (speeds / stops / lateral holds 22-30 against 24-29, the vz_ref = 0 bias is
+invisible at 5°). The reading: at a kink the height reference moves with the legs by centimetres
+inside one or two steps; damping the vertical velocity in double support leaves that move to the
+single support, where one foot pays it, and the kink stumbles grow. The flat handover rule and the
+ramp kinks are coupled through the same reference - which is thread 2's subject, and the same
+place run 30 B's floor failed.
+
+**Decision:** `humanT31f` is held as the flat candidate (two runs, gate passed at knee_ms +3°),
+not shipped: the slope guard fails. Thread 1 pauses here and thread 2 (the ramp kinks) starts,
+because the kink reference is the shared root of the baseline's slope falls, 30 B's slope falls
+and 31f's; the slope guard for 31f is re-run on top of the kink fix. Reads requested first:
+`fall_anatomy` on the S5 omni fall and on backward's 17.4° stop, `ds_load_tail` on both cases (is
+the dive back on the slope, or is this the kink's own mechanism with the sum healthy?).
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
