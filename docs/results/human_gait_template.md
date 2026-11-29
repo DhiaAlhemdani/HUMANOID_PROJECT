@@ -2980,6 +2980,29 @@ own reading, accepted as the price of the tail if the fall count and the omni st
 on a slope). If knee_ms moves more than that on the suite, the velocity cost is parked and the
 floor (acceleration statement, no vault cost on the flat) is re-examined on the kinks of thread 2.
 
+**humanT31f, full flat suite, run 1 (`humanT31f_1` vs `humanT29eF`).** 0 falls in six scripts.
+Steady jerk 27.5 against 29.8 (−8 %), acc_hf 0.456 / 0.493, tau_rate 156 / 162, transition jerk
+mean 34.8 / 38.8 and max 57.9 / 110.6 (the baseline's spike is its second start in `stops`, 31f
+41.7 there), v_err_max 0.195 / 0.192, solve_hz 43.6 / 40.8. Template: `hl_leg` 11.44 / 11.42,
+`arm_amp` 5.52 / 5.50, `z_m` unchanged in every hold (0.744 / 0.738-0.739 / 0.725 against
+0.745 / 0.739-0.740 / 0.723), `hip_rom` 49.7 / 48.8, **`knee_ms` 35.7 / 32.6 (+3.1°**: +2.2 at
+0.2, +4 at 0.5, +2.7 at 0.8, +2.7 at 0.4 in turns, +5.7 in omni's 0.6 hold). The handover tail across
+the 253 double supports of the six scripts: **no first-60 ms minimum under 245 N** (the baseline
+and 30 A suites had 170-225 N at every pitch > 12° touchdown), lowest 282 N, medians 325-343, p1
+294-318. The two 282 N phases are the run's two pitch events and neither is a dip: `lateral`
+42.18 s, the first step of the standing → (0.3, 0.1) start, +12.8° with the landing foot at 103 N
+and the rear at 179 N (the first-step-from-standing stumble, the separate thread), and `omni`
+38.15 s, the 0.6 → (0.2, 0.1) deceleration, +4.3° (that transition's pitch_pp 12.4°, the 0.6 hold's
+9.7°: the omni turning-while-decelerating stumbles persist at the T30b magnitude, with the sum
+healthy - they were never the dip).
+
+Against the gate: falls, steady metrics, hl_leg, z_m, arm_amp pass; knee_ms sits on the +3° line
+(3.06). The reading of the knee: humans stand at 5-10° at mid stance, the recipe at 32.6, 31f at
+35.7 - the recipe is 25° away from the template either way and the 3° is the vault the velocity
+cost takes in exchange for a handover with no dive in 253 switches. Accepted as a candidate, not
+yet as the recipe: the second flat run and the slope_5 suite (vz_ref = 0 on a slope, the cost's
+known bias) decide.
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
