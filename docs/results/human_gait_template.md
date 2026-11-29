@@ -3044,6 +3044,53 @@ So the kink stumbles are their own mechanism with the load sum intact; the anato
 omni's last 2 s and on backward's final `ramp -> 0` segment decides whether it is the height
 reference moving at the tier change or the swing foot meeting the crest at the wrong height.
 
+**slope_5 `fall_anatomy` (31f): three touchdowns, three tier mismatches, no load dive.** The three windows
+(omni's last 2 s, backward's final `ramp -> 0`, turns' `ramp -> (0.4, 0.5)`) each end at a touchdown whose
+sole met the ground at a height the plan did not expect; the plan's load through them is ordinary
+(landing / other 135-190 / 170-230 N at +20 ms), the DS vz cost is not in the chain.
+
+- **omni, the fall (crest, uphill, 0.6 m/s): a late landing.** Right foot at the planned switch
+  (36.31 s): 1.0 cm above the plan's ground, descending; the WBC touchdown search ran **102 ms**
+  (every other search in the three windows is 10-32 ms) while the foot came down 1.0 -> -0.1 cm in
+  the air; the plan already loaded it (135 -> 205 N) so the trailing foot on the ramp carried the base
+  alone and the TRUE pitch went 1.6 -> 8.8 deg in that 100 ms; the impact at 36.41 snapped it to
+  -5.3 deg (right knee 81 Nm); the left foot lifted at 36.56 with the base leaning back, and the
+  pitch oscillation diverged through the single support (2 -> 21 deg in 300 ms, right ankle pitch at
+  its 50 Nm limit from 36.55, base 15 cm ahead of the foot); the left foot landed 9 cm behind at
+  37.00 (plan 187 / -58 N - the 129 N tail entry) and the robot fell at 37.06. Ground beyond an
+  uphill crest is lower than the ramp's extension: the plane under the two ramp feet put the
+  touchdown ~1 cm high, and `contactSync.lateWindow` is 0 (no hold for a foot still in the air at
+  its planned event; the run 28 probe is off).
+- **backward, the 17.4 deg stop on the crest: an on-time landing, then an impulse.** Right foot
+  -0.2 cm at the switch, search 32 ms, pitch 0.3 deg at 52.68; **387 deg/s** TRUE pitch rate at
+  52.72, 16.4 deg by 52.76, right ankle pitch at 50 Nm; the plan's 431 / 37 N and +214 N fx at
+  +100 ms are its reaction to the 16 deg, not the cause. A 400 deg/s impulse 40 ms after a clean
+  contact is a mechanical event at the foot - the candidate is a sole pitched for the ramp landing
+  on the flat top (heel edge first, ~17 mm toe gap over a 20 cm sole at 5 deg) and rotating flat
+  when loaded. The sole angle was not in the telemetry; `fall_anatomy` now prints it (below).
+- **turns, the climb onset: early contacts, no searches.** Three touchdowns at 36.38 / 37.11 /
+  37.83 with the sole **1.6-1.8 cm above the plan's ground** at the switch and vz only -0.08 to
+  -0.13 (on the ground already, no search triggered): the ramp rises ahead of a plane that still
+  reads flat, the foot meets it early while moving forward and turning; 37.83's touchdown put
+  left hip roll at 124 Nm (90 %), hip pitch 85 Nm (97 %), waist roll at its limit - the kink
+  stumble (segment jerk 66.8) is a trip, not a dive. Plan fz on those landings 81-164 N at +20 ms,
+  pitch change <= 2 deg.
+
+So the kink mechanism is the touchdown geometry, in both directions: the plane fitted under the stance
+feet (`TerrainSpeedCap` gradient, `SlopeFootReference` heights and sole normal) cannot see the next
+tier, so the first step onto it lands 1-2 cm early (lower kink) or 1 cm late with a 100 ms search
+(crest), with the sole pitched for the tier it left. The base height reference moving at the kink
+(`adaptToCurrentGroundHeight`: mean of the stance soles in double support, the single sole in
+single support, slewed at `maxStepPerSolve` 2 mm per solve) is downstream of that and smooth; it
+is not what the three windows show. **Tooling (this commit):** `fall_anatomy.py` section 3b prints,
+per touchdown, the followed plane's angle, the planned next-touchdown height, the landing sole's
+obs - plan height at the switch and +50 ms, and - with `mujoco` (`pip install mujoco` in the replay
+venv), the MJCF and ground truth - the sole's toe-up angle in the world at -50 / 0 / +50 ms against
+the plane, with the edge gap that mismatch implies. Next read: the same three commands; the decision
+it makes is between (a) touchdown robustness - a late hold (`contactSync.lateWindow` > 0 /
+the run 28 probe) for the crest and an earlier accepted contact for the lower kink - and (b) the
+sole's orientation at a tier change, if the angle read shows the 5 deg mismatch.
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:

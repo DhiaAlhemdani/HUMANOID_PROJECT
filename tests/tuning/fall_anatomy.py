@@ -11,6 +11,12 @@ Prints, for the window before the fall (data.npz `fell`, or --at):
   2. a timeline at --step resolution: plan mode, base pitch / roll / z (obs - plan), per-foot
      obs z and contact, the three largest |meas_tau| joints and the three largest tracking errors;
   3. peak torque per joint over the window against its limit;
+  3b. terrain at every touchdown (the kink read, run 31): the plane the foot references follow
+     (terrain/slope, the rise along the heading), the planned next-touchdown height, the landing
+     sole's obs - plan height at the switch and 50 ms after, and - with `mujoco` and ground truth -
+     the sole's toe-up angle in the world (meas_q under the TRUE base attitude) at -50 / 0 / +50 ms
+     against the plane's angle: a sole pitched for the ramp that lands on the flat tier (or a flat
+     sole on the ramp) rests on its heel or toe edge by (sole length) x sin(mismatch);
   4. optional: the arm-vs-body sphere clearance per sample from the controller config
      (constraints.armSelfCollision spheres) if `mujoco` is importable and a model is given — the
      minimum over the window and the time it is reached (a clearance inside minimumDistance + delta
@@ -392,6 +398,97 @@ if mode is not None:
             if fx_f is not None:
                 cells = [f"{1000 * o:+4.0f} ms {at(fx_f, o):+4.0f}" + (f"/{at(fx_o, o):+4.0f}" if fx_o is not None else "") for o in offs]
                 print(f"           plan fx landing/other [N] (negative = braking): " + ", ".join(cells))
+
+# ---- 3b. terrain at the touchdowns ----------------------------------------------------------------------
+# The kink read (run 31): what plane the foot references followed, where the next touchdown was planned, and
+# how the landing sole actually met the ground. The sole angle needs FK: the MJCF, meas_q and the TRUE base
+# attitude (the estimator's is within 0.5 deg of it in every case so far, but the truth is what the sole met).
+def sole_angle_fn():
+    """Returns f(sample index, foot name) -> toe-up angle of that sole in the world [rad], or None."""
+    try:
+        import mujoco
+    except Exception:  # noqa: BLE001
+        return None
+    if not (model_path and os.path.exists(model_path)) or gt is None or gt.shape[1] < 11:
+        return None
+    try:
+        m = mujoco.MjModel.from_xml_path(model_path)
+    except Exception:  # noqa: BLE001
+        return None
+    dd = mujoco.MjData(m)
+    if m.njnt == 0 or m.jnt_type[0] != mujoco.mjtJoint.mjJNT_FREE:
+        return None
+    qcols = {j: col[f"meas_q/{j}"] for j in joints if f"meas_q/{j}" in col}
+    jadr = {j: m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in qcols
+            if mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0}
+    bodies = {}
+    for f in feet:
+        hit = [b for b in range(m.nbody) if "ankle_roll" in (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) or "")
+               and side(mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b)) == side(f)]
+        if hit:
+            bodies[f] = hit[0]
+    if not bodies:
+        return None
+    g = gt[np.argsort(gt[:, 0])]
+    g = g[np.concatenate([[True], np.diff(g[:, 0]) > 1e-6])]
+
+    def euler_to_quat(yaw, pitch, roll):  # ZYX -> (w, x, y, z)
+        cy, sy, cp, sp, cr, sr = math.cos(yaw / 2), math.sin(yaw / 2), math.cos(pitch / 2), math.sin(pitch / 2), math.cos(roll / 2), math.sin(roll / 2)
+        return np.array([cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy])
+
+    def angle(i, f):
+        if f not in bodies:
+            return float("nan")
+        mujoco.mj_resetData(m, dd)
+        ti = t[i]
+        rpy = [float(np.interp(ti, g[:, 0], g[:, c])) for c in (8, 9, 10)]
+        dd.qpos[3:7] = euler_to_quat(rpy[2], rpy[1], rpy[0])
+        for j, adr in jadr.items():
+            dd.qpos[adr] = TR[i, qcols[j]]
+        mujoco.mj_kinematics(m, dd)
+        R = dd.xmat[bodies[f]].reshape(3, 3)
+        return math.asin(max(-1.0, min(1.0, R[2, 0])))  # z-component of the sole's forward axis: + = toe up
+
+    return angle
+
+
+terrain_slope, terrain_next, terrain_cap = sig("terrain/slope"), sig("terrain/next_touchdown"), sig("terrain/cap")
+if mode is not None and (terrain_slope is not None or feet):
+    sole = sole_angle_fn()
+    print("\n-- terrain at the touchdowns: plane the foot references follow (angle along the heading, + = rising ahead) | planned next"
+          " touchdown height 50 ms before the switch | landing sole obs - plan z at the switch / +50 ms [cm]"
+          + (" | sole toe-up angle in the world at -50 / 0 / +50 ms [deg]" if sole else " (sole angle: needs mujoco, the MJCF and ground truth)"))
+    sw = np.flatnonzero(np.diff(mode) != 0) + 1
+    widx = np.flatnonzero(w)
+    for k in sw:
+        m0, m1 = int(mode[k - 1]), int(mode[k])
+        if not (m0 in (1, 2) and m1 == 3):
+            continue
+        landing = [f for f in feet if side(f) == SWINGING[m0]]
+        if not landing:
+            continue
+        f = landing[0]
+        kb = max(0, k - int(round(0.05 / dt_med)))
+        ka = min(len(tw) - 1, k + int(round(0.05 / dt_med)))
+        line = f"  {tw[k]:7.2f}  {f}:"
+        if terrain_slope is not None and np.isfinite(terrain_slope[kb]):
+            line += f" plane {math.degrees(math.atan(terrain_slope[kb])):+5.1f} deg"
+        else:
+            line += " plane   flat/off"
+        if terrain_cap is not None and np.isfinite(terrain_cap[kb]):
+            line += f" (cap {terrain_cap[kb]:.2f})"
+        if terrain_next is not None and np.isfinite(terrain_next[kb]):
+            line += f" | next td {100 * terrain_next[kb]:+5.1f} cm"
+        zz, zpf = foot_z[f]
+        if zz is not None and zpf is not None:
+            line += f" | obs-plan z {100 * (zz[k] - zpf[k]):+5.1f} / {100 * (zz[ka] - zpf[ka]):+5.1f} cm"
+        if sole:
+            angs = [sole(widx[i], f) for i in (kb, k, ka)]
+            line += " | sole " + " / ".join(f"{math.degrees(x):+5.1f}" for x in angs)
+            if terrain_slope is not None and np.isfinite(terrain_slope[kb]):
+                mis = angs[1] - math.atan(terrain_slope[kb])
+                line += f"  (vs plane {math.degrees(mis):+4.1f} deg: edge gap ~{1000 * 0.2 * abs(math.sin(mis)):3.0f} mm over a 20 cm sole)"
+        print(line)
 
 # ---- 3. torque peaks ------------------------------------------------------------------------------------
 print("\n-- peak |meas_tau| per joint in the window (limit from the MJCF if known)")
