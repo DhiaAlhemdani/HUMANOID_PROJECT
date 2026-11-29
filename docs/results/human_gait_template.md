@@ -3604,3 +3604,20 @@ pin the key in the schema (default 0.0), the G1 block (0.0), the builder, the he
 or two of the ramp through the turn, and no fall the recipe does not have; `stops` 8.6 s and `omni` 9.4 s are
 the recipe's own falls and are not this change's to fix. If `turns` improves and nothing else moves, the next
 items are (2) the world-frame single-sample plane and (3) faster convergence, in that order.
+
+### Run 33 A′ - humanT33a flat gate passed; the two "slope" suites ran on flat ground (TERRAIN unset) and are void
+
+**`humanT33a_1` vs `humanT29eF` (flat): 0 falls, WINNER on `transition_jerk_max` (77.4 vs 110.6 - the baseline's
+`stops` outlier again), every other summary within noise (steady jerk 28.5 vs 29.8, tau_rate 160 vs 162, hl_leg
+11.41 vs 11.42, arm_amp 5.49 vs 5.50). Expected: on flat ground the hold either never engages or holds a flat
+plane, which is what `none` gives. Flat gate: PASS.**
+
+**`humanT33a_S5` and `humanT33a_S10` are not slope runs.** Every log line reads `TERRAIN none`, `cap 0%`,
+`slope ±0.000`, `terrain steps 0`, and `z_m` stays at 0.74 m for the whole suite where the slope baselines climb
+to 1.27 / 1.57 m. The suite commands were written with the terrain as a trailing comment (`# TERRAIN=…`) instead
+of an environment prefix, so `run_suite.sh` ran the flat course and scored it against the slope baselines - the
+`guards-fail` on S5 (flat metrics against the capped 0.30 m/s slope baseline) and the `WINNER` on S10 (0 falls
+against a baseline with 2) say nothing about the hold. Incidentally they are two more clean flat replicates: 12
+runs, 0 falls, same numbers as `humanT33a_1`. Rerun with the variable set:
+`TERRAIN=slope_5 tests/tuning/run_suite.sh humanT33a_S5 config/tuning/humanT33a.yaml humanT29eS5` and
+`TERRAIN=slope_10 tests/tuning/run_suite.sh humanT33a_S10 config/tuning/humanT33a.yaml humanT29eS10n`.
