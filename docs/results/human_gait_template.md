@@ -2809,3 +2809,31 @@ segment for segment (speeds, lateral, backward within noise; T30b's slope_10 spe
 *better*, 41.3 / 240 → 33.6 / 188). n = 1 at each of the two places; a repeat of exactly those two
 scripts in both configs decides whether the floor costs anything on ramps at all. The floor stays off
 in the G1 config until that is in; the flat verdict (tail 0 / 3 vs 2 / 4, mechanism confirmed) stands.
+
+**Repeats (user, same day) - verdict: run 30 B is PARKED.**
+
+| place | T30b run 1 | T30b run 2 | baseline run 1 | baseline run 2 |
+|---|---|---|---|---|
+| slope_10 turns | FELL 23.0 s (`hold 0.4 w +0.5`, toe, slope +0.011) | **FELL 34.3 s** (`hold 0.4 w −0.5`, slope +0.043, cap @ 0.10, roll p-p 121°) | ok (that segment jerk 56, pitch p-p 3.8) | ok (jerk 63, pitch p-p 7.5; its own first step 18.4° p-p) |
+| slope_5 omni crest | FELL 24.6 s | ok (pitch p-p 30.5 / 24.2 there - a near-fall) | ok (pitch p-p 26.7 - a near-fall) | **FELL 26.2 s** (same place, pitch p-p 35.8 / 45.9) |
+
+slope_5's crest is a marginal place for both configs - 1 / 2 each, with the surviving run a near-fall each
+time: the shipped recipe's own, not the floor's. slope_10 turns is the floor's: **2 / 2 falls with it,
+0 / 2 without**, at two different kinks, both while turning at 0.4 m/s, both ending in roll (41° and
+121° p-p) - the body riding a step with one foot on the ramp and one on the flat while the plan is
+held to Σ ≥ 245 N. Against that stands the flat result, which is a tail-only claim (0 events in 3 T30b
+suites vs the baseline's one near-fall in 4; the medians identical). A reproducible loss on a ramp the
+shipped recipe walks is not worth a tail on the flat; a kink-aware release (run 30 D) would need a
+per-solve activation channel into the MPC and would be a day's work for a benefit that has not yet
+been shown to be more than one near-fall. **Parked**: `activate: false` stays in the G1 config,
+`humanT30b.yaml` / `humanT30c.yaml` remain as opt-ins, the constraint and its test stay in the tree,
+`ds_load_tail.py` stays as the instrument that found the mechanism.
+
+What this run bought, beyond the floor itself: (1) the plan's double-support Σfz dip in the first 60 ms
+is **the** flat fall event (every baseline / 30 A fall or > 12° stumble that is not a first step has it,
+170–225 N; nothing above 245 N exceeds 8°) - the next flat work targets that dip through the handover
+(why the rear foot unloads before the landing foot carries), not through a barrier; (2) the shipped
+recipe falls on slope_10 `stops` (standing drift at the toe after the first stop, 8.6 s) and `omni`
+(toe, turning, 9.4 s), and is 1 / 2 at the slope_5 crest in `omni` - three ramp-kink events that are the
+next thread; (3) first steps from standing are a thread of their own (baseline omni 20.47 s +15°,
+T30b_2 omni 20.97 s +32°, baseline slope_10 turns run 2 `ramp → 0.4` 18° p-p).
