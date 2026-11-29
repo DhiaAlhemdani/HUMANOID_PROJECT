@@ -227,10 +227,22 @@ if gtw is not None:
         events.append(first(np.abs(pitch - gtw["pitch"]) > math.radians(3), "estimator pitch error > 3 deg", f"peak {math.degrees(np.nanmax(np.abs(pitch - gtw['pitch']))):.1f}"))
     if roll is not None:
         events.append(first(np.abs(roll - gtw["roll"]) > math.radians(3), "estimator roll error > 3 deg", f"peak {math.degrees(np.nanmax(np.abs(roll - gtw['roll']))):.1f}"))
+    height_note = None
     if zo is not None:
-        events.append(first(np.abs(zo - gtw["z"]) > 0.02, "estimator height error > 2 cm", f"peak {100 * np.nanmax(np.abs(zo - gtw['z'])):.1f} cm"))
+        # The estimator's z is in the plan frame (the ground height under the feet is subtracted, see
+        # adaptToCurrentGroundHeight); the ground truth is world z. On the flat the two agree, on terrain they
+        # differ by the tier height (a 52 cm "error" on the 5 deg course's plateau is the plateau) - there the
+        # band says nothing about the estimator, so it is reported as the offset it is and not as an anomaly.
+        off = zo - gtw["z"]
+        fin = off[np.isfinite(off)]
+        if fin.size and (abs(np.median(fin)) > 0.02 or np.ptp(fin) > 0.10):  # a tier, not a drift
+            height_note = f"estimator height vs world z: plan-frame offset median {100 * np.median(fin):+.1f} cm, range {100 * np.ptp(fin):.1f} cm (terrain; band not applied)"
+        else:
+            events.append(first(np.abs(off) > 0.02, "estimator height error > 2 cm", f"peak {100 * np.nanmax(np.abs(off)):.1f} cm"))
 events = sorted(e for e in events if e)
 print("\n-- first anomalies (sim s | signal | peak in window)")
+if gtw is not None and zo is not None and height_note:
+    print(f"  note: {height_note}")
 if not events:
     print("  none of the bands was left in this window")
 for tt, label, detail in events[:14]:

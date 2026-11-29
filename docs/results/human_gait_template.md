@@ -3401,5 +3401,7 @@ intermediate plane (+4.2°) is not refreshed to +5° - sub-degree, accepted.
 `humanT29eS5` (the crests must stay as clean as 32 B: 3b on backward `ramp -> 0` and omni `ramp -> 0.6`), then
 slope_10 vs `humanT29eS10n` (stops / omni not earlier than 8.6 / 9.4 s, turns survives). Order: the two
 humanT32b_S10 3b reads first - if the stops read does *not* show the latched sole held level on the ramp, the
-hypothesis is wrong and 32 C should not run. 31f is not layered on until 32 C has a verdict. The estimator
-height-error anomaly on terrain (`fall_anatomy.py` l.231) is still to be silenced.
+hypothesis is wrong and 32 C should not run. 31f is not layered on until 32 C has a verdict. Tooling: the
+"estimator height error > 2 cm" first-anomaly band is now applied only when the estimator's plan-frame z and
+the world z agree to a tier's worth (median offset ≤ 2 cm and range ≤ 10 cm in the window); on terrain
+`fall_anatomy.py` prints the offset as a note instead (the 52.6 cm "peak" was the plateau).
