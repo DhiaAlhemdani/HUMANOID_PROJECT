@@ -60,7 +60,11 @@ class G1CoursesTest(unittest.TestCase):
             "curb_4": [(3.5, .04), (6., 0.), (13.5, .04), (15.5, 0.)],
             "curb_8": [(3.5, .08), (6., 0.), (13.5, .08)],
             "stairs_3x10": [(2.15, .1), (2.45, .2), (2.75, .3), (3.6, .3), (4.55, .3), (4.85, .2), (5.15, .1), (5.45, 0.)],
-            "course": [(7., .04), (11., .175), (14., .35), (17., .175), (0., 0.), (19.5, 0.)],
+            # the full scene: 4 cm curb, 5 deg ramp / plateau, 8 cm curb, 10 deg ramp / plateau, stairs up / landing / down, flat
+            "course": [(8., .04), (13., 2 * math.tan(math.radians(5))), (16., .35), (19., .175), (24., .08),
+                       (30., 3 * math.tan(math.radians(10))), (34., 1.058), (38., 3 * math.tan(math.radians(10))),
+                       (42.65, .1), (42.95, .2), (43.25, .3), (44., .3), (45.05, .3), (45.35, .2), (45.65, .1), (46.5, 0.),
+                       (0., 0.), (52., 0.)],
         }
         for name, points in expected.items():
             with temporary_scene(terrain=name) as scene:
@@ -82,6 +86,10 @@ class G1CoursesTest(unittest.TestCase):
                             if model.geom(g).name.startswith("field_mild_")]
                     self.assertLessEqual(max(tops), .05 + 1e-9)
                     self.assertGreater(max(tops), .03)
+                    rough = [model.geom_pos[g][2] + model.geom_size[g][2] for g in range(model.ngeom)
+                             if model.geom(g).name.startswith("field_rough_")]
+                    self.assertLessEqual(max(rough), .10 + 1e-9)
+                    self.assertGreater(max(rough), .05)
 
 
 if __name__ == "__main__":

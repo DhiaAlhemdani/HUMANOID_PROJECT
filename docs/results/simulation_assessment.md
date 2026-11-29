@@ -134,6 +134,18 @@ Numbers the record puts on a map, for the discussion (derived, not tested):
 | latency, well under a stride (~0.3-0.5 s); not an MPC period | the plan needs the foothold height at swing start, not at the solve | a map 100 ms old is fine; a map one stride old is the blind fitter |
 | edge / step detection, 2-4 cm | `stepKnots` tiers; `suite_rough` parked at 2-4 cm steps | foothold choice and swing height |
 
+### The full scene
+
+`TERRAIN=course` (`config/terrains/g1/course.yaml`, `description/mujoco/terrains/g1_course.xml`) is now the
+whole ladder in one course, easy to hard along +x and mirrored at -x: mild tiles (1-5 m), 4 cm curb
+(6.5-9.5), 5 deg ramp with a 0.35 m plateau (11-21), 8 cm curb (22.5-25.5), 10 deg ramp with a 1.058 m
+plateau (27-41), three 10 cm stairs up / landing / down (42.5-45.8), rough tiles (47.3-51.3), with at
+least 1.5 m of level ground between features. It was composed from the rung files, not from what passes
+blind: by the scorecard the shipped recipe walks the first three features and is expected to fall
+somewhere from the 8 cm curb on. That is the point - it is the perception target, and the distance
+reached (`SCRIPTS=course`, a 0.4 m/s traverse) is the one number that will track the perception work
+from the first run. No blind run on it exists yet; the first one is the baseline.
+
 ## 7. Pruned in this commit
 
 Kept: everything in section 2, the run 31 double-support vertical-velocity cost (weight 0 in G1, the open

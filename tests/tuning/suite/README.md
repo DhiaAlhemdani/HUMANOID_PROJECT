@@ -21,6 +21,7 @@ the test, not controlled.
 | backward | the speeds ladder in reverse: -0.2 -> -0.5 -> -0.8 -> -0.5 -> -0.2 -> 0 m/s (the human-gait arm / waist templates run in reverse, see Run 19) | 40 s |
 | handover | opt-in (`SCRIPTS=handover`), flat: the touchdowns where the plan's double-support load dips (run 30 B, `ds_load_tail.py`) concentrated in one run - a 0 → 0.5 start, three 0.4 → 0.8 → 0.4 cycles (the 0.8 → 0.4 decel is where the baseline near-fell / humanT27Fb fell), a stop, then two more 0 → 0.5 start / stop cycles; 3 s holds. 12 transitions in 54 s; score with `ds_load_tail.py <case>` (phases < 245 N, lowest first-60 ms Σfz) next to the suite metrics | 54 s |
 | slope_about_face | for `TERRAIN=slope_10`: 0.4 m/s forward onto the ramp (the cap holds it to ~0.2 there), stop, turn in place by ~180 deg, stand 6 s facing downhill, then 0.2 m/s forward (downhill) and stop. Separates "standing on the incline facing downhill" from "the backward gait left it in a bad state" (Run 25 C'') | 48 s |
+| course | for `TERRAIN=course` (the full scene): 0.4 m/s forward for 135 s (54 m nominal; the course is 52 m to the end of the rough field, the caps slow it on the way) and stop. One steady segment: the metric is the distance reached (`x` at the fall or the stop) and where it fell, not the smoothness aggregates | 141 s |
 | slope_back_slow | for `TERRAIN=slope_10`: -0.2 m/s backward for 20 s (onto the mirrored ramp at -x, ~2.5 m up it) and stop. The slow backward climb and the stop without the faster rungs before them (Run 25 C'') | 27 s |
 
 Scripts without a 5th column command the pelvis height `HEIGHT` (default 0.785 m, the shipped `defaultBaseHeight`).
@@ -32,7 +33,7 @@ Scripts without a 5th column command the pelvis height `HEIGHT` (default 0.785 m
 | `slope_5`, `slope_10` | 6 m ramp up, 2 m plateau, 6 m ramp down | `config/terrains/g1/slope_*.yaml` |
 | `curb_4`, `curb_8` | three 3 m plateaus, six curbs up / down per direction | `config/terrains/g1/curb_*.yaml` |
 | `stairs_3x10` | 3 x 10 cm steps up, landing, 3 down (blind) | `config/terrains/g1/stairs_3x10.yaml` |
-| `course` | the combined scene (draft until the rungs are done) | `config/terrains/g1/course.yaml` |
+| `course` | the full scene, every rung easy to hard along +x: mild tiles, 4 cm curb, 5 deg ramp, 8 cm curb, 10 deg ramp, 3 x 10 cm stairs, rough tiles (52 m; the perception target - the blind recipe is expected to fall from the 8 cm curb on). Script: `SCRIPTS=course` | `config/terrains/g1/course.yaml` |
 
 Every course is mirrored at -x, so `speeds` (forward) and `backward` meet the same features; they are the relevant scripts
 (6 m wide: `turns` / `lateral` are not meant for them). The controller gets no terrain map: it walks blind. `z_m` is the
