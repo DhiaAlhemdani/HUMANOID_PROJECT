@@ -2673,3 +2673,24 @@ T29eF near-fall; T27F and this re-run quiet), in three T30b runs none. Suggestiv
 the mechanism check with `switch_load.py` (plan Σfz ≥ 245 N at +0..+45 ms on T30b's touchdowns) is what
 turns it into evidence, and the thing to look for is whether the handover resets are still there and
 simply priced away, or whether the plan now holds the rear foot longer.
+
+**The two checks (user, 2026-11-28).** *omni run-2 start stumble* (`fall_anatomy --peak pitch`: 43.2° at
+21.15 s): not the floor's anatomy. First step from standing, right foot lands at 20.97 s 15.9 cm ahead of
+the base; plan Σfz through the touchdown 360 / 293 / 465 / 519 N at +0 / +20 / +60 / +100 ms - never near
+the floor - no search, and 40 ms later the pelvis whips forward at 538 °/s (TRUE) with the plan's pitch
+following the observation 16° behind, the just-landed sole rising 0.4 → 0.7 cm while the mode is STANCE
+and the right knee 0.16 rad off its command at +30 ms; hips, waist and ankles then saturate. A
+start-from-standing event: the baseline's two worst transitions (stops `ramp → 0.5` 110.6, omni
+`ramp → 0.3` 64.5) are also first steps. A separate thread ("the first step"), not run 30 B's.
+*humanT30b_1 speeds 0.8 → 0.5 ramp*, six touchdowns 39.29–42.32 s: Σ plan 373 / 400 / 411 / 370,
+366 / 399 / 468 / 447, 312 / 328 / 419 / 417, 336 / 342 / 384 / 399, 351 / 345 / 346 / 365,
+289 / 312 / 337 / 367 N at +0 / +20 / +60 / +100 ms; landing foot 102–159 N at the switch (bad rows:
+61 / 82), rear foot held at 172–225 N through +60 ms (bad rows: 96–112); pitch +0.3..0.9° over +100 ms.
+The floor's condition holds everywhere - but with margin: nothing sits at the barrier's edge
+(245–265 N), so in this run the floor was never exercised; the plan never tried to dip, exactly as in
+the quiet baseline rows. Whether it ever bites is a run-wide question: `tests/tuning/ds_load_tail.py`
+(new) lists, per run, every double-support phase's minimum commanded Σfz in its first 60 ms, the share
+below the floor / below 300 N and the five lowest phases with the TRUE pitch change after them, for
+baseline and T30b runs side by side (and for the run 30 A falls, which answers whether those were
+double-support dips at all). An active floor shows as a low tail truncated at ≈ floor + delta where the
+baseline's reaches 170 N.
