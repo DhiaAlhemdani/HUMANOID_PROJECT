@@ -3031,6 +3031,19 @@ and 31f's; the slope guard for 31f is re-run on top of the kink fix. Reads reque
 `fall_anatomy` on the S5 omni fall and on backward's 17.4° stop, `ds_load_tail` on both cases (is
 the dive back on the slope, or is this the kink's own mechanism with the sum healthy?).
 
+**slope_5 `ds_load_tail` (31f): the sum is healthy, the dive is not back.** omni 24 DS phases
+20.0..38.6 s, backward 46, turns 51; outside the fall itself none is below 245 N (lowest 290 N in
+backward at 25.29 s, 297 N in turns at 36.38 s; medians 331-341 N, p1 302-311 N over all DS
+samples, i.e. *higher* than the flat tail's 266-317). The crest kink steps in backward (the 17.4°
+stop) and turns (the climb-onset-while-turning segment) all plan Σfz ≥ 290 N in the first 60 ms
+with pitch change ≤ +2.1° over the next 100 ms. The only entry < 245 N is omni's 36.995 s phase
+(129 N, other foot −58 N, +16.3° in 100 ms, 46 ms long): that is the fall, not its cause - the
+previous touchdown at 35.585 s is clean (306 N, +0.3°), and the 1.4 s gap between the two (a
+0.6 m/s step period is ~0.7 s) says a swing did not end in a planned touchdown over the crest.
+So the kink stumbles are their own mechanism with the load sum intact; the anatomy read on
+omni's last 2 s and on backward's final `ramp -> 0` segment decides whether it is the height
+reference moving at the tier change or the swing foot meeting the crest at the wrong height.
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
