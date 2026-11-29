@@ -3557,3 +3557,50 @@ instead of the vertical; two full-stride contradictions (ground that really chan
 drop it at once, and a new consistent plane supersedes the held one. The incline cap is untouched (it already
 keeps its own hold). Opt-in: `reference.terrainSpeedCap.slopeHoldSeconds` (0 = off, today's behaviour), so the
 recipe and the G1 yaml do not move until it passes the flat gate and the slope guards.
+
+## Run 33 - the plane fitter
+
+### Run 33 A - `slopeHoldSeconds`: a confirmed plane outlives a short-base contradiction for the foot references (humanT33a, off by default)
+
+**Change (opt-in, `reference.terrainSpeedCap.slopeHoldSeconds`, default 0 = today).** In `takeSlopeSample`, the
+branch that turns a contradiction into rough ground (`++contradictions_ >= 2 || !calmBefore || !strideBase`) now
+records the plane it is dropping when that plane was *confirmed* (four agreeing samples) and the contradiction
+is one of the two kinds the fitter already treats as "not evidence of a new plane" - a short base (a turn in
+place, a stop's closing step) or a sample within `holdSeconds` of a raw step. The record lives for
+`slopeHoldSeconds` and is read only by `followedGradient()`: the standing plane while one stands, else the held
+one, else flat. `updateTerrainSpeedCap` feeds `slopeGradientX_/Y_` (hence `getContactNormal`, the stance tilt
+equality, the swing plan) and the `terrain/slope` telemetry from it, so a post-mortem shows the plane the feet
+were actually planned on. Everything the cap reads - `gradient_`, `rough_`, `slopeConsistent_`, `slopeConfirmed_`,
+`slopeTime_`, the roughness step against the plane - is untouched: the cap still sees rough ground and caps on
+it. Two full-stride contradictions on calm ground (ground that changed, a tile field) drop the references at
+once as before; a provisional plane (one sample) is never held; a new consistent plane supersedes the hold; the
+hold expires on the solve; `reset()` clears it.
+
+**Why this and not a longer tolerance.** The 32 C″ turns read is a loop: the vertical the fitter hands the feet
+at `none` tilts the soles 7–9° off the 10° ramp, the tilted soles report heights 23–32 mm off the ground, and
+every sample after contradicts (`slopeHeightTolerance` is 10 mm) - on a short base, so each is rough ground at
+once. Widening the tolerance to swallow 3 cm would also swallow the tile edges the roughness tiers exist for
+(run 24: 1–2 cm steps at 0.5 m/s, 2–4 cm at 0.2). Keeping the plane the feet were on breaks the loop at its
+start: the soles stay on the ramp, their heights stay within tolerance, and the next full stride either agrees
+(the plane is refreshed) or contradicts honestly (a crest - one contradiction on a stride base lays a
+provisional plane and the hold is not consulted). The 3 s value is `holdSeconds` - the cap's own memory of
+roughness, about 4–5 strides, long enough for the 1.5–3 s `none` windows seen under yaw and short enough that
+a plane held into genuinely different ground is gone within the time the cap would still be capping on it.
+
+**Unit tests (`tests/terrain_speed_cap_test.cpp`, built against the Eigen / ocs2 stubs here, pass):** a confirmed
+10° plane contradicted by a turn-in-place sample 2.5 cm off - hold 0: references flat at once, cap tier 2 rough
+in both cases; hold 2 s: `slopeHeld()`, `followedGradient` = the confirmed gradient to the solve before
+expiry, flat at it; the hold superseded by a two-sample plane out of rough ground (the run 27 stop-on-tiles
+sequence, then a stride that agrees with the tile edge's provisional plane: the references follow the new
+plane, not the hold); two full strides off the ramp onto a tile field: nothing held, flat at once; validation
+rejects a negative hold. Contract tests (`terrain_speed_cap_contract_test`, `slope_foot_reference_contract_test`)
+pin the key in the schema (default 0.0), the G1 block (0.0), the builder, the header / `takeSlopeSample` /
+`reset` shape, `followedGradient` as the reference manager's only read, and the hold's absence from `update()`.
+`humanT25c` / `humanT29` / `humanT32a..c` carry the key at 0.0 so the recipe-equality tests hold.
+
+**Candidate: `humanT33a` = humanT29 + `slopeHoldSeconds: 3.0`.** Gate as usual: flat vs `humanT29eF` (noise), then
+`slope_5` vs `humanT29eS5` and `slope_10` vs `humanT29eS10n`. The read that decides it is `turns` on slope_10:
+`fall_anatomy.py` on the first turn-on-ramp segment should show `plane` ≠ `none` with the soles within a degree
+or two of the ramp through the turn, and no fall the recipe does not have; `stops` 8.6 s and `omni` 9.4 s are
+the recipe's own falls and are not this change's to fix. If `turns` improves and nothing else moves, the next
+items are (2) the world-frame single-sample plane and (3) faster convergence, in that order.

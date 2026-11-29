@@ -30,6 +30,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <limits>
 #include <vector>
 #include <ocs2_core/Types.h>
@@ -90,6 +91,15 @@ namespace ocs2::humanoid {
  * (two samples, at half the tolerance) or four confirm one; the sample window restarts at a
  * contradiction so a fit cannot absorb a crest. A crest is one contradiction and then agreement, so
  * a change of plane costs nothing extra.
+ *
+ * Hysteresis for the foot references (run 32 C'', opt-in with slopeHoldSeconds > 0): a *confirmed* plane
+ * contradicted on a short base or within holdSeconds of a raw step - the two contradictions that are not
+ * evidence of a new plane - goes to rough ground for the cap as before, but the references keep the last
+ * confirmed gradient (followedGradient) for slopeHoldSeconds instead of the vertical: on the 10 deg ramp a
+ * turn in place dropped the plane to none for 1.5 s, the soles were handed the vertical 7-9 deg off the
+ * ground, and the heights those tilted soles reported contradicted every sample after (humanT32b / c
+ * slope_10 turns). Two full-stride contradictions still drop it at once; a new consistent plane supersedes
+ * the held one; the hold expires on its own.
  */
 struct TerrainSpeedCapSettings {
   bool enabled = false;
@@ -101,6 +111,7 @@ struct TerrainSpeedCapSettings {
   scalar_t slopeMinSeparation = 0.08;                  //!< [m] feet closer than this (planar separation) give no slope sample; a single sample lays its plane along the heading only with this much run along it
   scalar_t slopeConsistency = 0.03;                    //!< [-] spread of the last three slope samples below which the ground counts as a plane; also the per-run tolerance of a sample against a standing plane
   scalar_t slopeHeightTolerance = 0.01;                //!< [m] height tolerance floor of a sample against a standing plane (sole noise on a short base)
+  scalar_t slopeHoldSeconds = 0.0;                     //!< [s] the foot references keep a confirmed plane this long after a short-base or post-roughness contradiction drops it (0: off - the vertical at once, as before run 32 C'')
 };
 
 void validateTerrainSpeedCapSettings(const TerrainSpeedCapSettings& settings);
@@ -141,6 +152,8 @@ class TerrainSpeedCap {
   scalar_t slopeAlongX() const { return gradient_(0); }    //!< [-] the gradient's x component: the signed slope when the positions ran along x
   scalar_t slopeAlong(const vector2_t& direction) const { return gradient_.dot(direction); }  //!< [-] signed rise / run along a unit direction (the heading, for telemetry)
   bool slopeConsistent() const { return slopeConsistent_; }  //!< a plane stands (confirmed, or provisional from the latest sample that contradicted the previous one): the references follow it
+  bool slopeHeld() const { return !slopeConsistent_ && std::isfinite(heldUntil_) && previousTime_ < heldUntil_; }  //!< no plane stands, but a confirmed one was dropped within slopeHoldSeconds: the references keep it
+  vector2_t followedGradient() const { return slopeConsistent_ ? gradient_ : slopeHeld() ? heldGradient_ : vector2_t::Zero(); }  //!< [-] the plane the foot references follow: the standing plane, else the held one, else flat
   bool slopeConfirmed() const { return slopeConfirmed_; }    //!< four samples agreed on the standing plane and none since contradicted it: the incline cap applies
   bool rough() const { return rough_; }                      //!< rough ground (two planes in a row contradicted, or one on ground that was already rough): no plane until two samples agree (or four confirm)
   size_t stepCount() const { return stepCount_; }          //!< double supports that tripped the cap so far
@@ -177,6 +190,8 @@ class TerrainSpeedCap {
   vector2_t pending_ = vector2_t::Zero();  //!< the plane the latest sample laid while rough: adopted when the next sample fits it
   int contradictions_ = 0;               //!< planes contradicted in a row (an agreeing sample works one off)
   scalar_t slopeTime_ = std::numeric_limits<scalar_t>::quiet_NaN();  //!< [s] last solve with a consistent incline sample
+  vector2_t heldGradient_ = vector2_t::Zero();  //!< the confirmed plane the references keep while slopeHeld()
+  scalar_t heldUntil_ = std::numeric_limits<scalar_t>::quiet_NaN();  //!< [s] end of that hold (NaN = none)
   scalar_t previousTime_ = std::numeric_limits<scalar_t>::quiet_NaN();
   size_t stepCount_ = 0;
 };

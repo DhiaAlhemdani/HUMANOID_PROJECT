@@ -1009,7 +1009,9 @@ void SwitchedModelReferenceManager::updateTerrainSpeedCap(scalar_t initTime, con
   terrainSpeedCapValue_.store(cap);
   terrainStepCount_.store(terrainSpeedCap_.stepCount());
   terrainLastStep_.store(terrainSpeedCap_.lastStep());
-  const vector2_t gradient = terrainSpeedCap_.slopeConsistent() ? terrainSpeedCap_.gradient() : vector2_t::Zero();
+  // The standing plane, else (slopeHoldSeconds > 0, run 32 C'') the confirmed plane a short-base contradiction
+  // dropped within the hold, else flat. Telemetry reads the same plane the references follow.
+  const vector2_t gradient = terrainSpeedCap_.followedGradient();
   terrainSlope_.store(gradient.dot(heading));  // telemetry: the plane's rise along the heading
   // The plane the foot references follow (getContactNormal, the swing update): zero while flat or off. A plane
   // under 0.01 (0.6 deg: the first sample of a stand, the sole noise of a flat stride) is flat - the flat-ground

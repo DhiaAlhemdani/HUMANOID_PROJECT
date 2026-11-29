@@ -777,6 +777,7 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           slopeMinSeparation: 0.08
           slopeConsistency: 0.03
           slopeHeightTolerance: 0.01   # run 25 E: a standing plane falls only to a sample off by more than this in height
+          slopeHoldSeconds: 0.0        # run 32 C'': > 0 keeps a confirmed plane for the foot references after a short-base contradiction instead of the vertical; off until it passes the gate (humanT33a)
 
         # Gait-phase-locked arm swing superimposed on the nominal arm posture (left arm forward while
         # the right leg swings). Off: the arms only hold the nominal posture, and whatever arm motion

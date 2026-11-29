@@ -606,6 +606,11 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             sample against the standing plane: a sample whose rise is off by more than max(slopeConsistency x run,
             this) contradicts the plane and drops it (the first full stride onto a plateau); the sole noise of a
             stop's short closing steps stays within it and keeps the plane", validation: {gt: [0.0]}}
+        slopeHoldSeconds: {type: double, default_value: 0.0, description: "Seconds the foot references keep a
+            confirmed plane after a contradiction on a short base (a turn in place, a closing step) or within
+            holdSeconds of a raw step drops it to rough ground - a stale correct plane instead of the vertical
+            (run 32 C'': slope_10 turns). Two full-stride contradictions still drop it at once; a new plane
+            supersedes it. 0 disables (the vertical at once)", validation: {gt_eq: [0.0]}}
       targetDisplacementVelocity: {type: double, default_value: 0.5, description: "Nominal displacement velocity
           used for target arrival time [m/s]"}
       targetRotationVelocity: {type: double, default_value: 0.5, description: "Nominal rotation velocity used for

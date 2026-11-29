@@ -163,6 +163,7 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.terrainSpeedCap.slopeMinSeparation = p.reference.terrainSpeedCap.slopeMinSeparation;
   config.terrainSpeedCap.slopeConsistency = p.reference.terrainSpeedCap.slopeConsistency;
   config.terrainSpeedCap.slopeHeightTolerance = p.reference.terrainSpeedCap.slopeHeightTolerance;
+  config.terrainSpeedCap.slopeHoldSeconds = p.reference.terrainSpeedCap.slopeHoldSeconds;
   ocs2::humanoid::validateTerrainSpeedCapSettings(config.terrainSpeedCap);
 
   // --- swing trajectory ---

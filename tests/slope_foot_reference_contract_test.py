@@ -63,6 +63,9 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
                 candidate["groundHeight"].pop("followSlope")
                 # Run 32 key, added after T24e; "plane" (the run 25 C behaviour) in the shipped recipe.
                 self.assertEqual(candidate["groundHeight"].pop("stanceNormalMode"), "plane")
+                # Run 32 C'' key, added after T24e; 0 (no held plane) in the shipped recipe.
+                candidate["terrainSpeedCap"] = dict(candidate["terrainSpeedCap"])
+                self.assertEqual(candidate["terrainSpeedCap"].pop("slopeHoldSeconds"), 0.0)
             if section == "constraints":
                 # The total vertical force floor (run 30 B) was added after T24e; off in the shipped recipe.
                 self.assertIs(candidate.pop("totalVerticalForce")["activate"], False)
@@ -119,7 +122,7 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
         body = REFMGR_CPP[start:REFMGR_CPP.index("void SwitchedModelReferenceManager::updateSwingOnSlope")]
         self.assertIn("solePositions[foot] = feet[foot].head<2>();", body)
         self.assertIn("terrainSpeedCap_.update(initTime, contacts, soleHeights, solePositions, heading)", body)
-        self.assertIn("terrainSpeedCap_.slopeConsistent() ? terrainSpeedCap_.gradient() : vector2_t::Zero()", body)
+        self.assertIn("const vector2_t gradient = terrainSpeedCap_.followedGradient();", body)  # the standing plane, else the held one (run 32 C''), else flat
         self.assertIn("terrainSlope_.store(gradient.dot(heading));", body)
         start = REFMGR_CPP.index("void SwitchedModelReferenceManager::updateSwingOnSlope")
         update = REFMGR_CPP[start:start + 3000]
