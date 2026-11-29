@@ -3275,3 +3275,51 @@ should sit at ≈ −5° for its whole stance).
 Reads owed: `fall_anatomy` 3b on `humanT32b_S5__backward --segment 'ramp -> vx -0.2 vy +0.0 w +0.0'` and
 `--segment 'ramp -> vx +0.0 vy +0.0 w +0.0'`, and on `humanT32b_S5__omni --segment 'ramp -> vx +0.6 vy +0.0 w +0.0'
 --before 2.0` and `--segment 'ramp -> vx +0.2 vy +0.1 w +0.0'`.
+
+### Run 32 B″ - the 3b read of humanT32b: the latch *did* remove the crest impulse; backward's 6.9° is a different crest the baseline never reached
+
+The slope_5 course (`description/mujoco/terrains/g1_slope_5.xml`, mirrored for backward): 6 m ramp up 5°,
+a **2 m plateau** at +0.525 m, 6 m ramp down. `fall_anatomy` 3b on the three windows:
+
+**backward `ramp -> vx -0.2` (45.95-49.75 s, the climb crest = the 31f / 32 A kink).** 46.67 L: plane −4.6°
+(cap 0.30) | landing sole −4.5 / −3.3 / −1.7 / **0.0**, stance R **−1.0 / −1.0 / −1.0 / −1.0**. The left foot
+landed oriented for the ramp (the plane at that touchdown) onto the flat top, edge-first by 4.5°, and the
+ground rolled it flat in 100 ms (60 ms search while the toe carried it); the loaded right sole on the flat top
+*stayed* at −1° - no re-targeting (31f: −1 → +5° at +50..+100 ms, 387°/s; 32 A: the same). TRUE pitch rate
+peak **60°/s**, pitch −0.6 → +0.8°. Then 47.39 / 48.11 / 48.83 / 49.55: plane none, all soles 0.0, 12-16 ms
+searches, pitch rates < 30°/s. **The latched normal did what it was built for at the crest where 31f kinked.**
+
+**backward `ramp -> vx +0.0` (52.24-56.77 s).** z_m 1.217 → 1.210 vs the baseline's 1.267 → 1.269: the baseline
+stopped *on* the plateau (0.744 + 0.525 = 1.269), 32b walked over its far edge (x = −9.5 m mirrored) and stopped
+~0.6 m down the far ramp (the baseline was capped harder on the climb: 0.20-0.28 vs 0.30 m/s, ≈ 0.5 m less
+distance over the same command). **The backward comparison is confounded: the baseline never saw the second
+crest.** On that far ramp: 52.43 L plane +2.9° (half-converged; the ramp is +5°) | sole −0.3 at TD → +2.9 → **+5.0**,
+stance R +5.0 throughout; pitch 0.7 → 5.3° in 100 ms, **156°/s**, plan fx +61 / +34 N at +100 ms catching it;
+53.15 R the same (sole 0.0 → +5.0, pitch 1.4 → 7.2°). 53.87 L (plane +2.9, landed at +2.9, base vx −0.07):
+clean; 54.59 R (plane +4.2, sole +3.5 at −50 ms, +4.5 at TD): clean, pitch 1.1 → 1.0. So the kink there is a
+**landing** kink: the swing sole arrives level (−0.3 / 0.0°) on a +5° incline the plane has only half-learned,
+toe-edge first by ~17 mm, and the body pitches over the toe while the foot rolls down; once the plane has
+converged and the sole lands on it (54.59) there is nothing. The stance foot is at +5.0 throughout - no
+re-targeting here either. The latched −4.6° / +2.9° did not hold the soles off the ground (the ground won in
+100 ms both times); its visible cost is ankle pitch at 56-60 % of its 50 Nm, the top joint in both windows.
+
+**omni `ramp -> vx +0.6` (32.80-36.52 s, the 31f fall).** Five landings, plane −1.2…−1.4° (the plateau's end,
+0.30 cap), soles −0.9…−2.0 and stance soles unchanged through every touchdown, searches 10-24 ms, pitch rate
+peak 22°/s. 36.31 R - the touchdown that was +1.0 cm high with a 102 ms search and 1.6 → 8.8° in 31f - is
++0.5 cm at the switch, a 24 ms search, pitch 0.7 → 1.2°. Two early contacts (34.14 L −1.9 cm, 35.59 L −1.1 cm
+below plan, the plan braking fx −34 / −42 N just before them) are the 0.6 m/s descent, not the crest.
+
+**Corrected read.** 32 B removes the loaded-sole re-targeting at a tier change (both crests the baseline and
+31f kinked on are clean), and is flat-neutral by construction. What is left on slope_5 is not a stance-normal
+mechanism: (1) the first steps onto a new incline before the plane has converged, where the swing sole lands
+level on a 5° surface (the 156°/s at 52.43 / 53.15; 31f's omni late landing is the same family); (2) the plane
+needs one to two double supports on the new tier to converge (+2.9° → +4.2° → +5°). **32 C `tier` is dropped** -
+nothing in the 3b calls for it. The next thread is the landing on an unconverged plane (the sole's landing
+orientation and the fitter's convergence), after the gate.
+
+**Decision: humanT32b goes to the slope_10 gate**, and ships as the recipe if it is not worse than
+`humanT29eS10` there (the shipped recipe already falls on slope_10 stops / omni). Reads still owed: 3b on
+`humanT32b_S5__backward --segment 'hold vx -0.2 vy +0.0 w +0.0'` (the far crest itself, 49.75-52.24 s, where the
+6.9° pitch_pp is) and `humanT32b_S5__omni --segment 'ramp -> vx +0.2 vy +0.1 w +0.0'` (pitch_pp 8.6°).
+Tooling note: the "estimator height error > 2 cm, peak 52.6 cm" first-anomaly line is the plateau height
+(the estimator is in the plan frame), not an estimator fault - to be silenced on terrain.
