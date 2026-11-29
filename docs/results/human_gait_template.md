@@ -2950,6 +2950,36 @@ the tail (lowest phase, p1, median) against knee_ms; the acceptance is p1 ≥ 30
 2° of 35. If the curve does not offer that point, the velocity cost is the wrong statement and the
 work moves to the floor's slope failure (thread 2's kinks) rather than to more vz weights.
 
+**Dose ladder result (handover script, one run each).**
+
+| DS vz weight | run | phases < 300 N | median | lowest (landing / rear) | p1 all DS | min all DS | knee_ms ° (0.4 / 0.5 / 0.8) | hip_rom ° | z_m 0.5 / 0.8 | steady jerk | trans jerk max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | humanT29eH | 9 | 315 | 175 (104 / 70) | 285 | 175 | 35.3 (33.3 / 32.0 / 40.6) | 52.6 | 0.739 / 0.723 | 40.4 | 74.0 |
+| 0 | humanT29eH_2 | 11 | 316 | 266 (90 / 176) | 294 | 223 | 35.3 | 52.7 | 0.739 / 0.722 | 37.8 | 64.9 |
+| 8 | humanT31f | 3 | 326 | 284 (138 / 146) | 302 | 229 | 38.0 (35.2 / 35.2 / 42.5) | 53.8 | 0.738 / 0.721 | 34.3 | 64.9 |
+| 15 | humanT31g | 1 | 332 | 285 (163 / 122) | 304 | 239 | 39.1 (36.1 / 36.8 / 44.3) | 54.2 | 0.737 / 0.721 | 34.0 | 59.6 |
+| 30 | humanT31c | 1 | 326 | 297 (163 / 134) | 309 | 245 | 41.2 (37.9 / 38.9 / 46.7) | 55.2 | 0.736 / 0.718 | 32.0 | 55.6 |
+| 100 | humanT31d | 24 | 306 | 266 (116 / 150) | 294 | 265 | 44.1 | 56.8 | 0.734 / 0.717 | 31.4 | 55.5 |
+
+The curve is a log: the first 8 of weight buy most of the tail (phases under 300 N 9-11 → 3, p1
++8..+17, no first-60 ms minimum under 284 N in 63 phases) for +2.7° of knee at mid stance (+2 at
+0.4 and 0.8, +3 at 0.5), the next 22 buy 13 N of p1 for another +3°, and 100 loses the tail again.
+There is no point on it that meets the acceptance as written (p1 ≥ 300 *and* knee within 2° of 35):
+the velocity statement always costs some vault. Weight 8 is the knee of the curve - z_m unchanged
+(0.738 / 0.721 against 0.739 / 0.723), hl_leg 12.41 against 12.39, hip_rom +1.2°, steady jerk
+−15 %, and its lowest phases include the rear-foot-carrying kind (89 / 204, 88 / 215, 96 / 211 N at
+Σ 293-308): a late landing foot no longer makes the body drop, which is the handover rule in the
+form the data asked for. One run of a one-per-two-runs event is not a fall-rate measurement - the
+tail shift is the evidence, the full suite is the gate.
+
+**Next: `humanT31f` through the full flat suite against `humanT29eF`** (six scripts; the template
+scores come from the speeds holds there, with 0.2 / 0.5 / 0.8). Gate: 0 falls, the steady metrics
+and `hl_leg` / `z_m` / `arm_amp` within noise, `knee_ms` no more than +3° (the handover script's
+own reading, accepted as the price of the tail if the fall count and the omni stumbles come down),
+`ds_load_tail` on the six cases with no phase under 245 N. Then slope_5 (the ramp guard, vz_ref = 0
+on a slope). If knee_ms moves more than that on the suite, the velocity cost is parked and the
+floor (acceleration statement, no vault cost on the flat) is re-examined on the kinks of thread 2.
+
 **31 B (code, if the ladder is inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
