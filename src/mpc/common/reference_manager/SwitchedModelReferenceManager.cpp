@@ -54,7 +54,14 @@ SwitchedModelReferenceManager::SwitchedModelReferenceManager(std::shared_ptr<Gai
       swingTrajectoryPtr_(std::move(swingTrajectoryPtr)),
       // The reference manager gets a copy of the pinocchio model to use for initializing the ground height
       pinocchioInterface_(pinocchioInterface),
-      mpcRobotModelPtr_(&mpcRobotModel) {}
+      mpcRobotModelPtr_(&mpcRobotModel) {
+  for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
+    stanceNormalX_[foot].store(0.0);
+    stanceNormalY_[foot].store(0.0);
+    stanceNormalZ_[foot].store(1.0);
+    stanceNormalUntil_[foot].store(-std::numeric_limits<scalar_t>::infinity());
+  }
+}
 
 /******************************************************************************************************/
 /******************************************************************************************************/
@@ -644,6 +651,9 @@ void SwitchedModelReferenceManager::modifyReferences(scalar_t initTime,
   } else {
     terrainSpeedCapValue_.store(std::numeric_limits<scalar_t>::infinity());  // those modes pace themselves
   }
+  // After contactSync (an advanced touchdown counts as contact now) and before the costs and constraints read
+  // getContactNormal for this solve.
+  updateStanceNormals(initTime, initState, modeSchedule);
   const auto& swingHeights = gaitSchedulePtr_->getSwingHeightSequence();
 
   if (stairPlan) {
@@ -1008,6 +1018,58 @@ void SwitchedModelReferenceManager::updateTerrainSpeedCap(scalar_t initTime, con
   const vector2_t followed = slopeFootReference_ && gradient.norm() >= kFlatGradient ? gradient : vector2_t::Zero();
   slopeGradientX_.store(followed(0));
   slopeGradientY_.store(followed(1));
+}
+
+void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const vector_t& initState,
+                                                        const ModeSchedule& modeSchedule) {
+  constexpr scalar_t kNone = -std::numeric_limits<scalar_t>::infinity();
+  if (!stanceNormalMeasured_) {
+    for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
+      stanceNormalUntil_[foot].store(kNone);
+    }
+    return;
+  }
+  const contact_flag_t contacts = modeNumber2StanceLeg(modeSchedule.modeAtTime(initTime));
+  const auto& model = pinocchioInterface_.getModel();
+  auto& data = pinocchioInterface_.getData();
+  const vector_t q = mpcRobotModelPtr_->getGeneralizedCoordinates(initState);
+  pinocchio::forwardKinematics(model, data, q);
+  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
+  const auto& eventTimes = modeSchedule.eventTimes;
+  const auto& modes = modeSchedule.modeSequence;
+  const bool wellFormed = eventTimes.size() + 1 == modes.size();
+  const size_t current = static_cast<size_t>(std::upper_bound(eventTimes.begin(), eventTimes.end(), initTime) - eventTimes.begin());
+  for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
+    if (!contacts[foot]) {
+      stanceNormalUntil_[foot].store(kNone);
+      continue;
+    }
+    // The contact frame's z axis is what the stance orientation equality compares with the normal
+    // (rotationMatrixDistanceToPlane), so this normal makes that tilt zero at the solve start by construction.
+    const auto frameId = model.getFrameId(contactNames[foot]);
+    vector3_t normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
+    // A sole more than 60 deg from level is not standing on anything the constraint should hold: plane normal.
+    if (!normal.allFinite() || normal(2) < 0.5) {
+      stanceNormalUntil_[foot].store(kNone);
+      continue;
+    }
+    normal.normalize();
+    // Until the end of the contact phase that contains the solve start; the next phase (after a swing) is a new
+    // landing, planned on the plane.
+    scalar_t until = std::numeric_limits<scalar_t>::infinity();
+    if (wellFormed) {
+      for (size_t e = current; e < eventTimes.size(); ++e) {
+        if (!modeNumber2StanceLeg(modes[e + 1])[foot]) {
+          until = eventTimes[e];
+          break;
+        }
+      }
+    }
+    stanceNormalX_[foot].store(normal(0));
+    stanceNormalY_[foot].store(normal(1));
+    stanceNormalZ_[foot].store(normal(2));
+    stanceNormalUntil_[foot].store(until);
+  }
 }
 
 void SwitchedModelReferenceManager::updateSwingOnSlope(scalar_t initTime, const vector_t& initState,

@@ -33,7 +33,7 @@ CMAKE = (ROOT / "CMakeLists.txt").read_text()
 class SlopeFootReferenceContractTest(unittest.TestCase):
     def test_schema_key_defaults_off(self):
         block = SCHEMA["ocs2"]["reference"]["groundHeight"]
-        self.assertEqual(tuple(block), ("useEstimate", "maxStepPerSolve", "followSlope"))
+        self.assertEqual(tuple(block), ("useEstimate", "maxStepPerSolve", "followSlope", "stanceNormalMeasured"))
         self.assertEqual(block["followSlope"]["type"], "bool")
         self.assertFalse(block["followSlope"]["default_value"])
 
@@ -61,6 +61,8 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
             if section == "reference":
                 candidate["groundHeight"] = dict(candidate["groundHeight"])
                 candidate["groundHeight"].pop("followSlope")
+                # Run 32 A key, added after T24e; off in the shipped recipe.
+                self.assertIs(candidate["groundHeight"].pop("stanceNormalMeasured"), False)
             if section == "constraints":
                 # The total vertical force floor (run 30 B) was added after T24e; off in the shipped recipe.
                 self.assertIs(candidate.pop("totalVerticalForce")["activate"], False)
@@ -86,7 +88,7 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
         self.assertIn("slopeGradientY_.store(followed(1));", body)
         # ... and getContactNormal turns it into the normal every orientation / cone term already reads.
         start = REFMGR_H.index("vector3_t getContactNormal(size_t foot, scalar_t time) const {")
-        normal = REFMGR_H[start:start + 700]
+        normal = REFMGR_H[start:start + 1400]
         self.assertIn("return vector3_t(-gx, -gy, 1.0).normalized();", normal)
         self.assertIn("return vector3_t(0.0, 0.0, 1.0);", normal)
         for consumer, text in (("foot cost", FOOT_COST_CPP), ("stance constraint", STANCE_CPP), ("friction cone", CONE_CPP)):
@@ -139,6 +141,64 @@ class SlopeFootReferenceContractTest(unittest.TestCase):
         self.assertIn("put(reference_manager->slopeNextTouchDownHeight());", CONTROLLER_CPP)
         self.assertIn("slope_foot_reference_test", CMAKE)
         self.assertTrue((ROOT / "tests/slope_foot_reference_test.cpp").exists())
+
+
+class StanceNormalMeasuredContractTest(unittest.TestCase):
+    """Run 32 A: a loaded sole keeps its measured normal for its contact phase; the plane only lands the next foot."""
+
+    def test_schema_key_defaults_off_and_the_shipped_files_are_off(self):
+        key = SCHEMA["ocs2"]["reference"]["groundHeight"]["stanceNormalMeasured"]
+        self.assertEqual(key["type"], "bool")
+        self.assertFalse(key["default_value"])
+        self.assertFalse(PARAMS["ocs2"]["reference"]["groundHeight"]["stanceNormalMeasured"])
+        self.assertFalse(CANDIDATE["ocs2"]["reference"]["groundHeight"]["stanceNormalMeasured"])
+
+    def test_candidate_is_the_shipped_recipe_plus_the_flag(self):
+        shipped = yaml.load((ROOT / "config/tuning/humanT29.yaml").read_text(), Loader=UniqueLoader)[NAME]["ros__parameters"]
+        candidate = yaml.load((ROOT / "config/tuning/humanT32a.yaml").read_text(), Loader=UniqueLoader)[NAME]["ros__parameters"]
+        self.assertEqual(shipped["ocs2"], PARAMS["ocs2"])  # humanT29 is the shipped recipe
+        self.assertTrue(candidate["ocs2"]["reference"]["groundHeight"]["stanceNormalMeasured"])
+        trimmed = dict(candidate["ocs2"])
+        trimmed["reference"] = dict(trimmed["reference"])
+        trimmed["reference"]["groundHeight"] = dict(trimmed["reference"]["groundHeight"])
+        trimmed["reference"]["groundHeight"]["stanceNormalMeasured"] = False
+        self.assertEqual(trimmed, shipped["ocs2"])
+
+    def test_builder_and_interface_hand_it_to_the_reference_manager(self):
+        self.assertIn("config.stanceNormalMeasured = p.reference.groundHeight.stanceNormalMeasured;", BUILDER)
+        self.assertIn("bool stanceNormalMeasured = false;", INTERFACE_H)
+        self.assertIn("referenceManagerPtr_->setStanceNormalMeasured(config_.stanceNormalMeasured);", INTERFACE_CPP)
+
+    def test_contact_normal_prefers_the_measured_stance_normal_over_the_plane(self):
+        start = REFMGR_H.index("vector3_t getContactNormal(size_t foot, scalar_t time) const {")
+        body = REFMGR_H[start:start + 1400]
+        stance = body.index("if (stanceNormalMeasured_ && foot < N_CONTACTS && time < stanceNormalUntil_[foot].load()) {")
+        self.assertIn("return vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());", body)
+        # The terrain planner first (its own normals), then the stance normal, then the plane, then the vertical.
+        self.assertLess(body.index("terrainFootholdPlannerPtr_->getContactNormal(foot, time)"), stance)
+        self.assertLess(stance, body.index("return vector3_t(-gx, -gy, 1.0).normalized();"))
+
+    def test_stance_normals_are_measured_each_solve_for_the_current_contact_phase_only(self):
+        start = REFMGR_CPP.index("void SwitchedModelReferenceManager::modifyReferences")
+        body = REFMGR_CPP[start:start + 9000]
+        call = body.index("updateStanceNormals(initTime, initState, modeSchedule);")
+        # After contactSync and the cap (an advanced touchdown counts), before the swing / height updates.
+        self.assertLess(body.index("applyContactSync(initTime, initState, modeSchedule);"), call)
+        self.assertLess(body.index("updateTerrainSpeedCap(initTime, initState, modeSchedule);"), call)
+        self.assertLess(call, body.index("adaptToCurrentGroundHeight(targetTrajectories, initState, initMode)"))
+        start = REFMGR_CPP.index("void SwitchedModelReferenceManager::updateStanceNormals")
+        update = REFMGR_CPP[start:REFMGR_CPP.index("void SwitchedModelReferenceManager::updateSwingOnSlope")]
+        # Off: every foot reads -inf, the plane path is untouched.
+        self.assertIn("if (!stanceNormalMeasured_) {", update)
+        self.assertIn("stanceNormalUntil_[foot].store(kNone);", update)
+        # The contact frame's z axis (what rotationMatrixDistanceToPlane compares), for the feet in contact now.
+        self.assertIn("const contact_flag_t contacts = modeNumber2StanceLeg(modeSchedule.modeAtTime(initTime));", update)
+        self.assertIn("vector3_t normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);", update)
+        # Held until the end of the contact phase that contains the solve start, not into the next landing.
+        self.assertIn("if (!modeNumber2StanceLeg(modes[e + 1])[foot]) {", update)
+        self.assertIn("until = eventTimes[e];", update)
+        # A sole far from level is not held.
+        self.assertIn("normal(2) < 0.5", update)
 
 
 if __name__ == "__main__":

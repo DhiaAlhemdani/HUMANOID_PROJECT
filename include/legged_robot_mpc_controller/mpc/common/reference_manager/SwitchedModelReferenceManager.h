@@ -283,6 +283,21 @@ scalar_t maxOffset = 0.6;
    */
   void setSlopeFootReference(bool enabled) { slopeFootReference_ = enabled; }
   bool slopeFootReferenceEnabled() const { return slopeFootReference_; }
+
+  /**
+   * Run 32 A - the stance sole keeps the normal the ground gave it. The plane the cap reads is one normal for
+   * both feet and it changes at a tier change one or two solves after the touchdown (none -> +-5 deg when the
+   * new double-support sample is taken); through getContactNormal that rotates the orientation target of a
+   * sole that is already loaded, and the stance orientation equality (gain 100) puts it on its edge within
+   * 50 ms (31f slope_5: backward's crest stop, -1 -> +5 deg and a 387 deg/s pitch impulse; omni's fall). On:
+   * for a foot in contact at the solve start the contact normal over its current contact phase is its
+   * measured sole normal at the solve start (the orientation equality then holds the sole where it is and
+   * damps it; the friction cone stands on the sole the foot actually has); a future contact phase - the
+   * swing foot's landing - keeps the plane's normal, so the landing orientation is unchanged. Off: the
+   * plane's normal for both feet (the run 25 C behaviour). Solver thread only.
+   */
+  void setStanceNormalMeasured(bool enabled) { stanceNormalMeasured_ = enabled; }
+  bool stanceNormalMeasured() const { return stanceNormalMeasured_; }
   //! [m] the plane height the last solve planned for the next touchdown (diagnostics; NaN while flat).
   scalar_t slopeNextTouchDownHeight() const { return slopeNextTouchDownHeight_.load(); }
 
@@ -434,6 +449,11 @@ scalar_t maxOffset = 0.6;
     if (isTerrainWalkActive()) {
       return terrainFootholdPlannerPtr_->getContactNormal(foot, time);
     }
+    // Run 32 A: a foot on the ground keeps the normal the ground gave its sole, for the rest of that contact
+    // phase (updateStanceNormals; -inf while the foot is not in contact or the option is off).
+    if (stanceNormalMeasured_ && foot < N_CONTACTS && time < stanceNormalUntil_[foot].load()) {
+      return vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
+    }
     // The incline the blind cap reads, when the foot references follow it (zero gradient otherwise).
     const scalar_t gx = slopeGradientX_.load();
     const scalar_t gy = slopeGradientY_.load();
@@ -539,6 +559,8 @@ scalar_t maxOffset = 0.6;
 
   /// Terrain speed cap: solver thread only (modifyReferences); the atomics are its published state.
   void updateTerrainSpeedCap(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
+  /// Run 32 A: per-foot measured sole normals for the feet in contact at the solve start (see setStanceNormalMeasured).
+  void updateStanceNormals(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
   /// Swing planner update with per-foot heights on the incline the cap reads (solver thread only).
   void updateSwingOnSlope(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule,
                           const scalar_array_t& swingHeights);
@@ -553,6 +575,14 @@ scalar_t maxOffset = 0.6;
   std::atomic<scalar_t> slopeGradientX_{0.0};  //!< the plane's gradient, world xy (TerrainSpeedCap::gradient()); zero = flat references
   std::atomic<scalar_t> slopeGradientY_{0.0};
   std::atomic<scalar_t> slopeNextTouchDownHeight_{std::numeric_limits<scalar_t>::quiet_NaN()};
+
+  /// Run 32 A: the measured sole normal of each foot in contact at the solve start and the end of that contact
+  /// phase (-inf = not in contact / off); written in modifyReferences, read by getContactNormal.
+  bool stanceNormalMeasured_ = false;
+  feet_array_t<std::atomic<scalar_t>> stanceNormalX_{};
+  feet_array_t<std::atomic<scalar_t>> stanceNormalY_{};
+  feet_array_t<std::atomic<scalar_t>> stanceNormalZ_{};
+  feet_array_t<std::atomic<scalar_t>> stanceNormalUntil_{};
 
   std::shared_ptr<GaitSchedule> gaitSchedulePtr_;
   std::shared_ptr<SwingTrajectoryPlanner> swingTrajectoryPtr_;

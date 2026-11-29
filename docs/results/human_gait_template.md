@@ -3110,3 +3110,75 @@ so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - meas
 the plan's landing-foot load share conditioned on the whole-body layer's contact detection, the rule
 "the rear foot stays loaded until the landing foot is measurably carrying weight" taken literally;
 needs a contact flag through the observation. The order is by cost; A is a yaml.
+
+## Run 32 - the ramp kinks (thread 2): the loaded sole is re-targeted when the plane changes
+
+**The second sole read (plane / next-td from the solver stream, both soles at -50 / 0 / +50 / +100 ms;
+`fall_anatomy` 3b, `e3bf4e2`):**
+
+| case | touchdown | plane at -50 ms | next td | landing sole -50 / 0 / +50 / +100 ms | stance sole |
+|---|---|---|---|---|---|
+| omni | 35.59 L | none (cap 0.30) | -1.9 cm | -0.1 / -0.5 / -0.5 / -0.5 | -0.9 flat |
+| omni | **36.31 R** (the fall's step) | **none** | +0.8 cm | **+0.1 / +2.7 / +7.2 / +6.9** | -0.5 flat |
+| omni | 37.00 L | **-7.9 deg** (cap 0.10) | -6.3 cm | -0.5 / 0.0 / +0.8 / +0.4 | ~0 |
+| backward | **52.65 R** (the 17.4 deg stop) | **none** (cap none) | -0.1 cm | **-0.9 / -1.0 / -1.0 / +5.0** | +5.0 throughout |
+| backward | 53.37 L | +5.1 deg | -1.1 cm | +3.5 / +3.2 / +5.0 / +5.0 | +5.0 |
+| backward | 54.09 R | +5.1 deg | +0.4 cm | +3.5 / +4.7 / +5.0 / +5.0 | +5.0 |
+| turns | 34.24-35.68 | none | flat | ~0 | ~0 |
+| turns | 36.38 L (first ramp step) | **none** | flat | +2.8 / +4.7 / +4.8 / +4.8 | +0.2 |
+| turns | 37.11 R | +3.9 deg (cap 0.30) | +1.4 cm | +1.4 / +3.1 / +4.9 / +4.9 | +4.8 |
+| turns | 37.83 L | +3.4 deg | +0.5 cm | +4.2 / +4.2 / +4.6 / +4.6 | +4.9 |
+
+**The mechanism.** The plane the cap reads is one gradient for both feet (`slopeGradientX_/Y_`), and
+`getContactNormal(foot, time)` hands it to the stance orientation equality (`footMotionEquality`,
+`orientationErrorGain` 100, a hard constraint on the foot's angular acceleration), the friction cone and the
+foot cost - for the foot already on the ground as much as for the one about to land. At a tier change the
+plane reads `none` at the touchdown (the two soles disagree with the plane that stood) and flips to the new
+plane one or two solves later, when the new double-support sample is taken. The loaded sole on the other
+tier is then re-targeted by 5-8 deg and the equality rotates it onto its edge within 50 ms:
+
+- backward's stop: the right foot landed on the flat tier level (-1.0 deg, on time, 32 ms search, plan
+  `none`) and stayed level for 50 ms; between +50 and +100 ms the plane became +5.1 deg and **the sole on
+  the flat tier went to +5.0 deg** - standing on its heel edge with its toe 17 mm in the air - and the
+  TRUE pitch rate peaked at 387 deg/s at exactly that instant (52.72); the left foot on the ramp read
+  +5.0 throughout (nothing moved there). The 431 / 37 N plan at +100 ms is the reaction.
+- omni's fall: the right foot landed level (+0.1, plane `none`) and **rotated to +7.2 deg within 50 ms**
+  of the switch; the plane that followed reads 7.9 deg (its sign, -7.9 "descending ahead", does not match
+  a toe-up sole and is itself suspect - a plane fitted through a sole that is rotating is not a plane);
+  the base pitched 7 deg in the same 100 ms, the impact at 36.41, the diverging single support, the fall.
+- turns' first ramp steps: the soles reach +4.7 deg *before* the switch (the swing foot meets the ramp
+  early, 1.6-1.8 cm above the flat plan) and the ground, not the plane, sets them; the plane follows
+  (+3.9) one step later. No impulse, because the sole was already where the ground wanted it when the
+  target moved to it. That is the difference between a kink that is walked and one that is not.
+
+The touchdown height at a kink (1 cm high at the crest, 1.6-1.8 cm early at the onset, `lateWindow` 0) is
+real but secondary: backward's foot landed on time and still took the impulse; turns' feet landed early and
+did not. The base height reference (mean of the stance soles, slewed 2 mm / solve) is not in any of the
+three chains.
+
+**32 A (code, this commit): `reference.groundHeight.stanceNormalMeasured`.** On: for a foot in contact at
+the solve start, the contact normal over its current contact phase is its measured sole normal at the solve
+start (the contact frame's z axis - the quantity `rotationMatrixDistanceToPlane` compares, so the stance
+tilt error is zero at the solve start by construction and the equality holds the sole where the ground put
+it and damps it; the friction cone stands on the sole the foot actually has). A future contact phase - the
+swing foot's landing - keeps the plane's normal (followSlope) or the vertical, so the landing orientation
+is unchanged. A sole more than 60 deg from level is not held (plane normal). Off (default, G1, humanT25c,
+humanT29): the run 25 C behaviour. Wiring: `SwitchedModelReferenceManager::updateStanceNormals` (after
+contactSync and the cap, before the height / swing updates), `getContactNormal` consults it before the
+plane; schema key, builder, interface config, G1 key off with the comment, the key in the tuning yamls
+from T25c on, `StanceNormalMeasuredContractTest` in `tests/slope_foot_reference_contract_test.py`.
+Candidate `config/tuning/humanT32a.yaml` = humanT29 (the shipped recipe) + the flag, on its own first -
+the slope guard failed on the baseline too, so the kink fix is measured against humanT29, and 31f is
+layered on afterwards.
+
+What it changes on flat ground: a sole that lands a degree or two tilted is held, not levelled, for that
+stance (the ground levels it; the equality only damps). The flat gate (0 falls, steady / hl_leg / z_m /
+knee_ms within noise, tail clean) is the check on that. Expected on slope_5: backward's crest stop loses
+the impulse (the right sole stays level), omni's crest step keeps its level sole through the search, turns
+unchanged. Not expected to fix: the 1 cm-high crest touchdown and its 100 ms search (32 B, the late hold).
+
+Runs: flat `tests/tuning/run_suite.sh humanT32a_1 config/tuning/humanT32a.yaml humanT29eF` (full build:
+the reference manager changed), then `TERRAIN=slope_5 SKIP_BUILD=1 tests/tuning/run_suite.sh humanT32a_S5
+config/tuning/humanT32a.yaml humanT29eS5`, then slope_10 vs `humanT29eS10`. Reads: `fall_anatomy` 3b on
+`humanT32a_S5__backward --segment 'ramp -> vx +0.0 vy +0.0 w +0.0'` and on `humanT32a_S5__omni` (whole
+crest crossing), `ds_load_tail` on the six flat dirs.

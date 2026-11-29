@@ -761,6 +761,12 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           # Needs useEstimate and terrainSpeedCap.enabled. Run 27 ladder: slope_10 and slope_5 every
           # script 0 falls, the stands on the ramps level in the plane; tiles and flat read no plane.
           followSlope: true
+          # Run 32 A (candidate config/tuning/humanT32a.yaml): a loaded sole keeps its measured normal for its
+          # contact phase instead of the plane's, which at a tier change re-targets it one or two solves after
+          # the touchdown and puts it on its edge (31f slope_5: backward's crest stop, -1 -> +5 deg in 50 ms, a
+          # 387 deg/s pitch impulse; omni's fall). Off here until the candidate passes the flat gate and the
+          # slope guards.
+          stanceNormalMeasured: false
 
         # Blind terrain speed cap (TerrainSpeedCap.h, run 24): a sole-height difference of stepKnots[i]
         # between the two stance feet marks the ground as uneven at tier i for holdSeconds and caps the

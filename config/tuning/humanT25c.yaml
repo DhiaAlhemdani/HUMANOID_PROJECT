@@ -759,6 +759,7 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           # normal for the foot orientation (a level sole on a 10 deg ramp rests on its heel or toe edge).
           # Needs useEstimate and terrainSpeedCap.enabled; config/tuning/humanT25c.yaml carries it.
           followSlope: true
+          stanceNormalMeasured: false
 
         # Blind terrain speed cap (TerrainSpeedCap.h, run 24): a sole-height difference of stepKnots[i]
         # between the two stance feet marks the ground as uneven at tier i for holdSeconds and caps the
