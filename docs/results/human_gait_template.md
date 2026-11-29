@@ -3621,3 +3621,48 @@ against a baseline with 2) say nothing about the hold. Incidentally they are two
 runs, 0 falls, same numbers as `humanT33a_1`. Rerun with the variable set:
 `TERRAIN=slope_5 tests/tuning/run_suite.sh humanT33a_S5 config/tuning/humanT33a.yaml humanT29eS5` and
 `TERRAIN=slope_10 tests/tuning/run_suite.sh humanT33a_S10 config/tuning/humanT33a.yaml humanT29eS10n`.
+
+### Run 33 A″ - humanT33a slope gates: slope_5 0 falls, slope_10 turns falls at the ramp onset → HELD; the held plane is the suspect, read pending
+
+**slope_5 (`humanT33a_S5` vs `humanT29eS5`): 0 falls, guards-fail on one event that is not the hold.** The three
+fails (`transition_jerk_max` 142.9 vs 47.9, `transition_acc_hf_max` 1.02 vs 0.73, `transition_tau_rate_max` 352 vs
+278) are all the omni *first* segment `ramp -> vx +0.3` on the flat approach - `cap 0%`, `slope −0.000`, z 0.749 -
+pitch_pp 29.3°, ang_jrk 31, arm_acc 6.7: the first-step stumble seen since run 30, this time nearly a fall and
+survived. The hold cannot be engaged there (no plane has stood). Everything on the ramp is noise against the
+baseline: speeds / turns / lateral / stops / backward climb at `100%@0.30` with the same z, step_l 0.20–0.21,
+hl_leg 8.8–8.9, knee_ms 25, and the 5° crests are clean (climb-crest `ramp -> 0.2` 36.3 vs 35.5, turns crest
+segments 29–37 vs 29–36). Two descent/crest stops are a little rougher than the baseline's: speeds' final `ramp
+-> 0` on the down-ramp (39.4 vs 23.2, pitch_pp 8.5°, `79%@0.21`, plane −0.067 → −0.080 while standing) and
+backward's `hold −0.2` / `ramp -> 0` past the crest (43.7 / 40.4 vs 31.6 / 22.6, pitch_pp 8.5 / 7.3°, roll 5.8°,
+plane +0.008 → +0.067 → +0.085 with z 1.25 → 1.22). Both are places where the plane is changing under a stop,
+i.e. where a held plane could be the stale one. Noted, not decisive.
+
+**slope_10 (`humanT33a_S10` vs `humanT29eS10n`): 3 falls → guards-fail.** `stops` 6.9 s and `omni` 8.9 s are the
+recipe's own falls in the recipe's own segments (8.6 / 9.4 s; same `ramp -> 0` with roll 70° / same `0.3 + w 0.4`).
+**`turns` FELL 29.4 s** in `ramp -> vx +0.4 w −0.5`, the third segment of the turn-on-ramp sequence, and the
+recipe survives all of them (`humanT29eS10n` turns: 0 falls; 32b fell in the second turn at 36.5 s, 32c in the
+first at 24.1 s). roll_pp 126.6°, lat_hf 6.1: a lateral fall. The segments before it read: `hold 0.4 / w +0.5`
+`100%@0.13`, plane +0.107 (tier-3 roughness - sole steps ≥ 3.5 cm - with a partial plane), `ramp -> 0.4 / w 0`
+`100%@0.20`, plane +0.016, `hold 0.4 / w 0` `100%@0.23/2`, plane +0.030, z 0.75–0.79 throughout. The robot is
+circling the *ramp onset* (x ≈ 1.46 m) - one foot on the flat, one on the 10° ramp - and the plane along the
+heading never reaches 0.176: these are blended planes from samples straddling two tiers. speeds / lateral /
+backward are the baseline's numbers or better (speeds `hold 0.8` 34.0 vs 31.6; backward 28–30 vs 27–31; lateral
+onset 34.1 vs 36.9).
+
+**Verdict: humanT33a HELD - fails the slope_10 gate on the one script it was built for.** This is the family
+pattern once more: the change helps where the dropped plane was right (the yaw `none` windows mid-ramp) and
+hurts where the dropped plane was wrong, and the fitter confirms wrong planes at exactly the places that matter.
+**Working hypothesis for the turns fall:** at the ramp onset a plane "confirmed" by four samples with the feet
+on two tiers is a blend (0.10 of 0.176); under `plane` a short-base contradiction drops it to the vertical, which
+is half right there (one foot *is* on the flat); under the hold the blend persists for 3 s while the feet keep
+landing on both tiers, so both soles are referenced 6° wrong in opposite senses. If that is what the read shows,
+the fix is not a shorter hold but a hold that requires the confirmed plane to have been *stable* (refreshed, not
+merely confirmed - e.g. two consecutive confirmations within `kTierAgreeCos`) and to be dropped by a short base
+only - not by a sample within `holdSeconds` of a raw step, which is what an onset looks like. If the read shows
+the hold never engaged in the window, the fall is a different mechanism and the hold is not acquitted either way
+until a second slope_10 turns run says otherwise.
+
+**Reads (no build):** `fall_anatomy.py tuning_results/humanT33a_S10__turns` (default window around 29.4 s: does
+`plane` read a held value - non-`none` while `cap` shows roughness tiers - and what are the two soles' angles
+against it?), and optionally `fall_anatomy.py tuning_results/humanT33a_S5__omni --peak pitch` for the 29° flat
+first-step stumble (the run 30 B first-step event, now at its largest).
