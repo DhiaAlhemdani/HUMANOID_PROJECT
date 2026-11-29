@@ -2694,3 +2694,46 @@ below the floor / below 300 N and the five lowest phases with the TRUE pitch cha
 baseline and T30b runs side by side (and for the run 30 A falls, which answers whether those were
 double-support dips at all). An active floor shows as a low tail truncated at ≈ floor + delta where the
 baseline's reaches 170 N.
+
+**Run-wide low tail (`ds_load_tail.py`, user, 2026-11-28) - the floor is active and biting.** Per run,
+the minimum of the plan's Σfz in the first 60 ms of every double-support phase, over the walking window:
+
+| run | phases | lowest first-60 ms Σ | < 245 / < 300 N | run-wide DS p1 / min | the low phase |
+|---|---|---|---|---|---|
+| humanT29eF speeds (baseline) | 47 | **170 N** | 1 / 8 | 273 / 126 | 40.32 s, 95 / 75 N, **+21.6°** (the near-fall) |
+| humanT29eF_now speeds (baseline, quiet) | 49 | 266 N | 0 / 6 | 309 / 266 | 33.66 s, +0.3° |
+| humanT27Fb speeds (search off, FELL) | 31 | **174 N**, 217 N | 2 / 6 | 242 / 174 | 39.72 s 61 / 112 **+27.0°**; 40.32 s 187 / 30 **+12.8°** |
+| humanT30a_2 speeds (z weight 10, FELL) | 22 | **216 N** | 1 / 10 | 273 / 216 | 34.67 s, 78 / 138, **+27.3°** |
+| humanT30a_1 omni (z weight 10, FELL) | 24 | **225 N** | 1 / 6 | 271 / 18 | 36.78 s, 142 / 82, **+25.3°** |
+| humanT29eF omni (baseline) | 42 | 264 N | 0 / 9 | 293 / 216 | 20.47 s first step, 74 / 190, +15.3° |
+| humanT30b_1 speeds | 48 | 276 N | 0 / 9 | 306 / 276 | 33.70 s, +1.5° |
+| humanT30b_2 speeds | 41 | 278 N | 0 / 10 | 307 / 278 | 26.22 s, +1.0° |
+| humanT30b_3 speeds | 38 | **247 N** | 0 / 8 | 305 / **247** | 30.87 s, 83 / 164, +2.4° |
+| humanT30b_1 omni | 39 | 280 N | 0 / 9 | 300 / **245** | 35.41 s, 139 / 141, +5.7° |
+| humanT30b_2 omni | 36 | 269 N | 0 / 7 | 273 / 13 | 34.55 s 108 / 162 +13.7°; 20.97 s first step 111 / 163 **+32.4°** |
+| humanT30b_3 omni | 33 | 277 N | 0 / 8 | 299 / **245** | 34.56 s, 131 / 147, +12.5° |
+
+Three things are settled by this table. *(i) The dip is the event.* Every baseline / 30 A touchdown with
+a pitch excursion above 12° that is not a first step from standing has Σ < 245 N in its first 60 ms
+(170, 174, 217, 216, 225 N); no touchdown with Σ ≥ 245 N ever exceeds 8° except first steps and the omni
+"equal-split" landings below. The plan's dip precedes the pitch (it is the 60 ms minimum, the pitch is
+the following 100 ms), and the dip is a plan quantity - the solver asked for it. The run 30 A falls were
+the same dip (216, 225 N), which closes that thread: lowering the height weight made more of them.
+*(ii) The floor truncates the tail where the baseline's extends.* Six T30b runs, 235 double-support
+phases, none below 245 N in the first 60 ms; the run-wide minimum sits **on** the barrier (245, 245,
+247 N) in three of them - the constraint being touched, not passed; the quiet baseline's first-60 ms
+minimum never came within 20 N of it. Medians (311–318 N) and p50 (343–364 N) are identical to the
+baselines': the floor costs nothing where the plan never dips. The 13 N minimum in T30b_2 omni is inside
+the first-step stumble's 248 ms phase at 20.97 s with the body at 43°: a soft barrier (mu 0.1) out-weighed
+by the tracking costs during a recovery, as it should be. *(iii) What is left is not a load dip.* The
+residual T30b omni events (+12..14° at 31.96, 33.26, 34.55, 34.56 s, runs 2 and 3) and the baseline's
+own +5.6..5.8° at 35.5–36.8 s share one signature: Σ 269–292 N above the floor, the two feet nearly
+equally loaded (131 / 147, 118 / 165, 139 / 141), phase length 194 ms - the omni script's
+diagonal / turning segment, where the plan hands over half the weight at the switch instead of a quarter.
+With the first step from standing (baseline omni 20.47 s +15.3°, T30b_2 omni 20.97 s +32.4°) these are
+the two threads beyond run 30 B; neither is the floor's.
+
+Decision: mechanism confirmed, flat metrics neutral, tail 0 / 3 vs 2 / 4 - ship `activate: true` after the
+slope suites (slope_5 and slope_10, the shipped recipe vs humanT30b) show no new fall and the guards hold;
+the ramp is where a floor that is too high could fight the plan (Σ on a slope carries a tangential
+component and the switch happens at a different height).
