@@ -11,6 +11,7 @@ the test, not controlled.
 | script | covers | length |
 |---|---|---|
 | speeds | 0.2 → 0.5 → 0.8 → 0.5 → 0.2 → 0 m/s: every gait rung up and down | 40 s |
+| speeds_fast | opt-in (`SCRIPTS="speeds speeds_fast"`), run 34: 0.5 → 0.8 → 1.0 → 1.15 → 0.8 → 0.5 → 0 m/s, 5 s holds - the rungs above the gated 0.8 (the gait law's last shipped knot is 1.15). Needs `maxDisplacementVelocityX` ≥ 1.15 (`humanT34b/c`); on the shipped 1.0 the command saturates at the clamp | 45 s |
 | turns | turn in place, arcs at 0.4 m/s both ways | 46 s |
 | lateral | side-steps both ways, diagonal | 39 s |
 | stops | three start/stop cycles at 0.5 m/s | 31 s |

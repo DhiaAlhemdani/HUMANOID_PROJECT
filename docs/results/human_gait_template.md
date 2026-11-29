@@ -3688,3 +3688,71 @@ is the open candidate) and everything shipped.
 The assessment of the whole simulation body of work - what is shipped, the scorecard by terrain, what
 was tried, what the data established, what blind sensing cannot do and what that asks of perception -
 is `docs/results/simulation_assessment.md`.
+
+## Run 34 - the solve rate and the speed ceiling
+
+### Run 34 A/B/C - the nonuniform prediction grid (humanT34a), the ceiling past 0.8 m/s (humanT34b), both (humanT34c)
+
+**Why now.** The owner's verdict on the shipped recipe is *slow* - on flat ground as well as on terrain.
+Three different numbers hide under that word, and the flat re-check of the pruned tree
+(`chk_F` vs `humanT29eF`, 7355c30: 0 falls, every hold within noise, 42.96 Hz) separates them:
+
+1. *The commanded speed is low.* The suite's top rung is 0.8 m/s because that is where the walk fell
+   before run 6 and nothing has been gated above it since; the GUI's full stick is
+   `maxDisplacementVelocityX 1.0`. The gait law's human regression reaches 1.15 m/s (0.48 s, 0.55 m
+   steps) and is simply never asked for. For a 1.3 m robot 1.0 m/s is an adult at ~1.1 m/s - the slow end
+   of normal walking - so the impression is right in absolute terms.
+2. *The solver is at less than half its design rate.* 41-45 Hz against 100 Hz in every run since the
+   wrench-rate state (run 9 split: humanC4 64.1 Hz → humanC4W 41.1; x 58 → 70, Riccati ∝ nx³). One SQP
+   iteration, a 24 ms policy age, and a double support that is 0.09 s at 1.15 m/s - four solves to shift
+   the weight. The 0.8 → 0.5 decel marginal, the handover dip, the run 28 probe's death ("two solve
+   periods is already too slow") and the cap's 3 s hold are all sized by this rate. It does not set the
+   speed on flat (v_err 0.12 at 0.8), but it is why 0.8 is the ceiling rather than 1.15.
+3. *The simulation runs slower than the clock on the wall* when the viewer, RViz and the GUI share the
+   laptop with a 232 %-utilisation MPC thread: everything in the viewer looks slowed while the data says
+   0.8 m/s. Checked with `/clock` against wall time; not a controller property. Build type verified
+   `Release` in every package (`CMakeCache.txt`) - not the cause.
+
+On terrain the cap is the speed (0.1-0.3 m/s by tier, 3 s hold) and perception is the fix
+(`simulation_assessment.md` §6); this run is about flat.
+
+**The lever that was never pulled.** The nonuniform prediction grid
+(`docs/humanoid_whole_body_inverse_dynamics_mpc.md` §3.4, `solver.sqp.timeGrid`) is implemented in the
+controller and in OCS2 (`ca33b4dd8`, `2513e83ed`), shipped on the H2 at `{maxStep 0.035, growthFactor
+1.4, fineHorizon 0.2}` (Codex.md: 71-77 → 93-96 Hz, 42 nodes vs 57, 3/3 upright on the H2's rough field
+where the uniform grid was 1/3; the 50/60 ms caps were faster still and fell), and `activate: false` on
+the G1 from the day it was written. On the G1's 1.0 s horizon at 0.02 s: 10 fine nodes through 0.2 s
+(the 0.07 s torque window of `torqueConstraintNodes 4`, the 30 ms contactSync lead and the 60 ms handover
+window all inside it), then 0.028, 0.035 … - ~33 nodes against 50, contact events still split the grid.
+Expected ~1.4× per solve, i.e. ~60 Hz where the wrench state left 41. What the coarse tail costs is
+preview resolution 0.2-1.0 s ahead: the second step's touchdown is planned on 35 ms nodes. The gate
+decides whether the walk notices.
+
+**Candidates** (`config/tuning/README.md`):
+
+| file | on top of humanT29 | script | question |
+|---|---|---|---|
+| `humanT34a` | `timeGrid` on, H2 values | `speeds` (+ the default six) vs `humanT29eF` | does the grid keep the walk (0 falls, noise) and what is `solve_hz` |
+| `humanT34b` | `maxDisplacementVelocityX 1.5`, law knot at 1.4 m/s (0.44 s / 0.07 s DS / 0.62 m) | `speeds speeds_fast` | where the uniform-grid walk stops above 0.8 (1.0? 1.15?) |
+| `humanT34c` | both | `speeds speeds_fast` vs `humanT34b` | what the solve rate buys above 0.8 |
+
+Both 34 B changes are invisible below 1.15 m/s by construction (the clamp only binds above 1.0; an
+appended knot moves no earlier segment), so 34 B's `speeds` leg is a repeat of the shipped walk and
+`speeds_fast` (0.5 → 0.8 → 1.0 → 1.15 → 0.8 → 0.5 → 0, 5 s holds, `tests/tuning/suite/speeds_fast.json`)
+is the new ground. A fall there is read with `fall_anatomy.py` for the run 6 pattern (late touchdown,
+the swing not back in time at a 0.48 s step) against a new one.
+
+```bash
+# the gate first: grid alone, flat
+tests/tuning/run_suite.sh humanT34a config/tuning/humanT34a.yaml humanT29eF
+# the ceiling on the shipped grid, then with the grid
+SCRIPTS="speeds speeds_fast" tests/tuning/run_suite.sh humanT34b config/tuning/humanT34b.yaml
+SCRIPTS="speeds speeds_fast" tests/tuning/run_suite.sh humanT34c config/tuning/humanT34c.yaml humanT34b
+```
+
+**Decision rule.** 34 A ships (the G1 yaml takes the grid) if the flat gate is noise with 0 falls and the
+slope_5 / slope_10 gates hold - with the solve rate as the win, no smoothness gain required; the
+`solve_hz` guard is then re-based. The ceiling moves to the highest `speeds_fast` rung that holds 0 falls
+in two runs of whichever grid wins, and the GUI clamp follows it. If 34 A fails the gate at the H2 values,
+the next cell is `maxStep 0.03` / `fineHorizon 0.3` before the force-only wrench state (run 9 note, a
+code change).
