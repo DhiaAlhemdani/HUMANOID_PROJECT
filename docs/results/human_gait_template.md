@@ -3229,3 +3229,49 @@ humanT29eS5`, then slope_10 vs `humanT29eS10`. Reads: `fall_anatomy` 3b on `huma
 --segment 'ramp -> vx +0.0 vy +0.0 w +0.0'` (expect R 52.65's stance sole to stay ≈ −1°) and on
 `humanT32b_S5__omni --segment 'ramp -> vx +0.6 vy +0.0 w +0.0' --before 2.0` (the crest crossing, 36-37 s).
 Still owed from 32 A: `fall_anatomy` on `humanT32a_1__speeds` (23.2 s) - useful only as a record now.
+
+### Run 32 B′ - humanT32b latched: flat gate passes (WINNER on the outlier, else noise), slope_5 0 falls / "no gain"; the kink moved, it did not go
+
+**Flat `humanT32b_1` vs `humanT29eF`: 0 falls, verdict WINNER** on transition_jerk_max 65.8 vs 110.6 - that is the
+baseline's one-off in `stops` (31f won on the same number); everything else is noise: steady jerk 28.6 vs 29.8,
+acc_hf 0.470 vs 0.493, hl_leg 11.41 vs 11.42, knee_ms 32.7 vs 32.6, z_m equal, arm_acc 1.33 vs 1.31, solve_hz 43.3,
+terrain steps 0 / cap 0 % in all six cases. As designed: on flat the latched normal is the vertical. The gate passes.
+
+**slope_5 `humanT32b_S5` vs `humanT29eS5`: 0 falls, "no gain".** Steady jerk 24.0 vs 24.7, trans max 46.4 vs 47.9,
+trans tau_rate max 237 vs 278, limbs equal. Per crest:
+- **omni's crest (hold vx +0.6, the 31f fall): better.** Jerk 52.2 vs 70.5, acc_hf 0.80 vs 0.95, tau_rate 263 vs 304,
+  leg_jerk 617 vs 884, arm_acc 2.2 vs 4.6, pitch_pp 3.7° (32 A: 27.6°). But the two segments after it are worse
+  (`ramp -> 0.2/0.1` 46.4 vs 38.8 with pitch_pp 8.6°, `hold 0.2/0.1` 44.5 vs 31.5): part of the kink moved later.
+- **backward's crest stop: not fixed, moved.** `hold vx -0.2` jerk 43.3 vs 31.6, ang_jrk 12.5, pitch_pp 6.9°,
+  tau_rate 250 vs 210, cap 42 %@0.37 with a terrain step; `ramp -> 0` 34.6 vs 22.6, pitch_pp 6.7°; the run ends with
+  the plane at +0.074 / +0.088 (cap 100 %@0.30) and z_m 1.210 vs the baseline's 1.269 - the robot stopped ~6 cm
+  lower, i.e. on the ramp side of the crest rather than on the top (it came up short while wobbling). 8 touchdown
+  searches, the longest 60 ms (a late landing at the crest, the omni-31f mechanism).
+
+**Read.** `latched` removes the re-targeting *impulse* (the loaded sole is never rotated by a later plane flip - omni's
+crest shows it) but it keeps the *wrong* normal for a whole stance when the foot lands on the new tier before the
+plane has flipped: walking backward up the ramp, the first foot on the flat top latches the ramp's −5° (the plane
+still reads the ramp at that touchdown) and the orientation equality (gain 100) holds that sole 5° off its tier
+for ~0.7 s - an edge-stand instead of a 50 ms impulse, which is the sustained 6.9° pitch wobble in `hold -0.2` and
+the late landings. `plane` corrects that within 50 ms (and makes the kink doing it); `latched` never corrects it.
+Both are wrong because **one plane cannot be right for two feet on two tiers**; the information that *is* right
+is the loaded sole itself - which `measured` (32 A) read, but read every solve (so it tracked the rotation) and read
+on flat heel strikes (so it stopped the levelling).
+
+**Decision: humanT32b HELD** (flat-neutral, slope-neutral, not shipped; `plane` stays the recipe). **32 C, next:
+mode `tier`** = `plane`, except that a foot the plan has loaded (its wrench state fz ≥ ~0.4 mg - there is no force
+sensing; the wrench state is the last plan's wrench, i.e. the force the WBC is pressing the foot down with) whose
+measured sole disagrees with the plane normal by ≥ 2° *while the plane reads an incline* (|gradient| ≥ 0.05 ≈ 3°)
+latches its measured sole normal **once** and keeps it for the rest of the contact phase. Flat ground: the plane
+reads none → never latches → identical to `plane` (heel strikes still levelled). Ramp tier under a plane that still
+reads none: no latch → plane mode → when the plane flips to +5° the sole is already at +5° (the ground put it
+there) → re-target with no error, no kink. Flat tier under a plane that reads the ramp (backward's crest, omni's
+crest): the loaded sole reads ≈ 0°, disagrees by 5° → latched level for the stance → no impulse, no edge-stand.
+The race to settle: the latch is taken at load, which is before the plane flip in every 3b record so far
+(31f backward: plane none at TD, flipped at +50 ms; 32a backward: plane +2.2° at TD, sole still −1° at +25 ms).
+Needs a 3b read of 32b first to confirm the edge-stand (the stance sole of the first flat-top foot in backward
+should sit at ≈ −5° for its whole stance).
+
+Reads owed: `fall_anatomy` 3b on `humanT32b_S5__backward --segment 'ramp -> vx -0.2 vy +0.0 w +0.0'` and
+`--segment 'ramp -> vx +0.0 vy +0.0 w +0.0'`, and on `humanT32b_S5__omni --segment 'ramp -> vx +0.6 vy +0.0 w +0.0'
+--before 2.0` and `--segment 'ramp -> vx +0.2 vy +0.1 w +0.0'`.
