@@ -69,29 +69,6 @@ namespace ocs2::humanoid {
  *    at rest and the sole has stopped descending (slower than `descentVelocity`), IS landed (it is
  *    standing on higher ground than the plan assumed).
  *
- * Probe (run 28) - RETIRED, keep off (`probeWindow 0`): four falls in four runs (run 28 B). At a 42 Hz
- * solver a held event reaches the whole-body side two periods late, by which time an ordinary landing
- * (the gate fires in the last 10-90 ms of every swing) has touched down and the controller tracks a
- * swing reference below the ground with the plan in single support. Left in the code as the correct
- * form of a schedule-level probe should a 100 Hz solver make it worth revisiting; see
- * docs/results/human_gait_template.md "Run 28 B results". Design as built:
- * the first stride down off a crest reaches its planned touchdown at the plane the
- * plateau laid, still descending, with the ground 1.5-2.6 cm lower (slope_5: the plan loaded the foot
- * in the air and the body pivoted onto it, pitch 22 deg). With `probeWindow` > 0 the planned touchdown
- * of a foot that is at the plane and still DESCENDING through it faster than `descentVelocity` (the
- * `Descending` landing) is held like the late half, up to `probeWindow` after the planned time - and
- * only while it descends: a stopped sole is landed (on the plane or blocked) or loaded where it is,
- * which is what made the general late half destructive on tiles (run 23 B: a sole pressed on a tile,
- * held and lifted again); a sole still above the plane is late, not probing, and is loaded as before.
- * Needs the velocity terms. The reference manager lowers the held foot's touchdown target by
- * `probeDescent` x the hold so far, so the swing keeps going down instead of hovering at the plane (a
- * re-stretched spline alone lifts the foot). A probe hold slides the rest of the schedule with the
- * touchdown (the step takes longer); when the foot lands, the part of the push it did not use slides
- * back, so the stride after a probed touchdown keeps its planned phases. The late half squeezes the
- * following double support instead. A probe needs a stride to follow the touchdown (the next phase after
- * its double support is a single support): the last touchdown before a stand is loaded where it is (run
- * 28 A: probing the stop on a ramp held the robot on one leg while it decelerated, pitch 31 deg).
- *
  * Run 28 A (tiles, two falls, plan_mode flickering swing/stance - the step clock read 0.4 s against a
  * 0.72 s gait): a held event must outlive the policy that carries it. The schedule a solve builds is
  * published when the solve ends and is used until the next one is, so an event `holdStep` = 20 ms past
@@ -108,8 +85,6 @@ struct ContactSyncSettings {
   scalar_t minPhaseDuration = 0.02;  //!< [s] no phase is shortened below this
   scalar_t descentVelocity = 0.0;    //!< [m/s] a sole descending faster than this is in the air whatever its height; 0 = off
   scalar_t blockedHeight = 0.0;      //!< [m] a stopped sole this far above the descending plan is landed; 0 = off
-  scalar_t probeWindow = 0.0;        //!< [s] the planned touchdown is held up to this long while the sole still descends; 0 = off
-  scalar_t probeDescent = 0.0;       //!< [m/s] the held foot's touchdown target is lowered at this rate over the hold (reference manager)
 };
 
 /** What the rule sees of one foot. Velocities and the plan may be NaN (unknown): the height-only rule then applies. */
@@ -138,7 +113,6 @@ void validateContactSyncSettings(const ContactSyncSettings& settings);
 /** Per-foot state of a held touchdown, kept by the caller between solves. */
 struct ContactSyncHold {
   scalar_t origin = std::numeric_limits<scalar_t>::quiet_NaN();  //!< [s] originally planned touchdown time of the held event; NaN = not holding
-  bool probing = false;                                           //!< the hold slid the schedule (a probe): the unused push slides back on landing
 };
 
 struct ContactSyncResult {
@@ -146,7 +120,6 @@ struct ContactSyncResult {
   scalar_t advancedBy = 0.0;    //!< [s] how much earlier the touchdown now is
   int heldFoot = -1;            //!< foot whose touchdown was pushed back, -1 = none
   scalar_t heldBy = 0.0;        //!< [s] how far past the originally planned time it now is
-  bool probing = false;         //!< the hold is the probe's (the sole still descending past its planned touchdown)
   //! Diagnostics of the velocity terms, counted only where the decision was consulted (a swing foot
   //! inside the early window; a just-switched foot in the late half).
   int blockedLandings = 0;      //!< feet accepted as landed by the blockedHeight rule this call

@@ -27,7 +27,7 @@ CONTROLLER_CPP = (ROOT / "src/controller/controller.cpp").read_text()
 CMAKE = (ROOT / "CMakeLists.txt").read_text()
 
 KEYS = ("enabled", "stepKnots", "speedKnots", "holdSeconds", "slopeKnots", "slopeSpeedKnots", "slopeMinSeparation", "slopeConsistency",
-        "slopeHeightTolerance", "slopeHoldSeconds")
+        "slopeHeightTolerance")
 
 
 class TerrainSpeedCapContractTest(unittest.TestCase):
@@ -37,7 +37,7 @@ class TerrainSpeedCapContractTest(unittest.TestCase):
         self.assertFalse(schema["enabled"]["default_value"])
         for key, value in (("stepKnots", [0.01, 0.02, 0.035]), ("speedKnots", [0.5, 0.2, 0.1]), ("holdSeconds", 3.0),
                            ("slopeKnots", [0.05, 0.12]), ("slopeSpeedKnots", [0.3, 0.2]), ("slopeMinSeparation", 0.08),
-                           ("slopeConsistency", 0.03), ("slopeHeightTolerance", 0.01), ("slopeHoldSeconds", 0.0)):
+                           ("slopeConsistency", 0.03), ("slopeHeightTolerance", 0.01)):
             self.assertEqual(schema[key]["default_value"], value, key)
             if isinstance(value, list):
                 self.assertIn(f"std::vector<scalar_t> {key}{{{', '.join(str(v) for v in value)}}};", CAP_H, key)
@@ -104,7 +104,7 @@ class TerrainSpeedCapContractTest(unittest.TestCase):
         self.assertIn("return s.rise / alongHeading * heading;", sample)
         self.assertIn("if (slopeConfirmed_) {\n      slopeTime_ = time;", update)
         self.assertIn("slopeConfirmed_ ? fromPlane : std::min(fromPlane, std::abs(dz))", update)
-        self.assertIn("const vector2_t gradient = terrainSpeedCap_.followedGradient();", REFMGR_CPP)  # the standing plane while one stands
+        self.assertIn("terrainSpeedCap_.slopeConsistent() ? terrainSpeedCap_.gradient() : vector2_t::Zero()", REFMGR_CPP)
         self.assertIn("Provisional planes and roughness", (ROOT / "tests/terrain_speed_cap_test.cpp").read_text())
 
     def test_sample_is_read_when_the_double_support_settles(self):
@@ -146,8 +146,7 @@ class TerrainSpeedCapContractTest(unittest.TestCase):
         self.assertIn("constexpr int kRoughContradictions = 2;", CAP_CPP)
         self.assertIn("constexpr scalar_t kRoughShare = 0.5;", CAP_CPP)
         self.assertIn("constexpr scalar_t kProvisionalBase = 2.0;", CAP_CPP)
-        self.assertIn("} else if (++contradictions_ >= kRoughContradictions || !calmBefore || !strideBase) {", sample)
-        self.assertIn("    contradicted = true;\n    rough_ = true;\n    slopeConsistent_ = false;\n    slopeConfirmed_ = false;\n    gradient_.setZero();", sample)
+        self.assertIn("} else if (++contradictions_ >= kRoughContradictions || !calmBefore || !strideBase) {\n    contradicted = true;\n    rough_ = true;", sample)
         self.assertIn("if (pendingSet_ && fitsPlane(pending_, sample, kRoughShare)) {\n      rough_ = false;", sample)
         self.assertIn("if (contradicted) {", sample)
         self.assertIn("slopeSamples_[0] = sample;\n    slopeSampleCount_ = 1;\n    return;", sample)
@@ -158,34 +157,6 @@ class TerrainSpeedCapContractTest(unittest.TestCase):
         unit = (ROOT / "tests/terrain_speed_cap_test.cpp").read_text()
         self.assertIn("Rough ground (run 27)", unit)
         self.assertIn("A stop on tiles (run 27)", unit)
-
-    def test_held_plane_feeds_the_references_only_and_is_off_by_default(self):
-        # Run 32 C'': under yaw on the 10 deg ramp a turn in place (a short base) contradicted the confirmed plane,
-        # the references dropped to the vertical, the soles tilted 7-9 deg off the ground and their heights
-        # contradicted every sample after (humanT32b / c slope_10 turns). With slopeHoldSeconds > 0 the references
-        # keep the confirmed gradient for the hold; the cap's own state (rough, gradient zero) is unchanged, two
-        # full-stride contradictions still drop it, a new plane supersedes it. Off (0) in the schema and the G1 yaml
-        # until it passes the flat gate and the slope guards.
-        self.assertEqual(SCHEMA["ocs2"]["reference"]["terrainSpeedCap"]["slopeHoldSeconds"]["default_value"], 0.0)
-        self.assertEqual(PARAMS["ocs2"]["reference"]["terrainSpeedCap"]["slopeHoldSeconds"], 0.0)
-        self.assertIn("scalar_t slopeHoldSeconds = 0.0;", CAP_H)
-        self.assertIn("bool slopeHeld() const { return !slopeConsistent_ && std::isfinite(heldUntil_) && previousTime_ < heldUntil_; }", CAP_H)
-        self.assertIn("vector2_t followedGradient() const { return slopeConsistent_ ? gradient_ : slopeHeld() ? heldGradient_ : vector2_t::Zero(); }", CAP_H)
-        sample = CAP_CPP[CAP_CPP.index("TerrainSpeedCap::takeSlopeSample("):CAP_CPP.index("TerrainSpeedCap::fitsPlane(")]
-        self.assertIn("const bool strideContradictions = contradictions_ >= kRoughContradictions && calmBefore && strideBase;", sample)
-        self.assertIn("if (slopeConfirmed_ && !strideContradictions && settings_.slopeHoldSeconds > 0.0) {\n      heldGradient_ = gradient_;\n      heldUntil_ = time + settings_.slopeHoldSeconds;", sample)
-        self.assertIn("slopeHoldSeconds must be finite and >= 0", CAP_CPP)
-        reset = CAP_CPP[CAP_CPP.index("void TerrainSpeedCap::reset()"):CAP_CPP.index("scalar_t TerrainSpeedCap::update(")]
-        self.assertIn("heldGradient_.setZero();", reset)
-        self.assertIn("heldUntil_ = std::numeric_limits<scalar_t>::quiet_NaN();", reset)
-        # The reference manager (references and telemetry alike) follows followedGradient; the cap path never reads it.
-        self.assertIn("const vector2_t gradient = terrainSpeedCap_.followedGradient();", REFMGR_CPP)
-        self.assertNotIn("terrainSpeedCap_.slopeConsistent() ? terrainSpeedCap_.gradient()", REFMGR_CPP)
-        update = CAP_CPP[CAP_CPP.index("TerrainSpeedCap::update("):]
-        self.assertNotIn("heldGradient_", update)
-        unit = (ROOT / "tests/terrain_speed_cap_test.cpp").read_text()
-        self.assertIn("Hysteresis for the foot references (run 32 C'')", unit)
-        self.assertIn("A new plane supersedes the held one", unit)
 
     def test_telemetry_and_unit_test(self):
         for name in ("terrain/cap", "terrain/steps", "terrain/last_step", "terrain/slope"):

@@ -474,21 +474,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
         mu: {type: double, default_value: 0.6, description: "Relaxed barrier mu of the contact moment XY soft constraint"}
         delta: {type: double, default_value: 0.03, description: "Relaxed barrier delta of the contact moment XY
             soft constraint"}
-      totalVerticalForce:
-        activate: {type: bool, default_value: false, description: "Floor on the planned total vertical contact force
-            (soft, relaxed barrier): sum of the stance feet's fz >= minTotalLoadRatio * m g on the constrained nodes,
-            so the plan lowers the body no faster than (1 - ratio) g. Run 30 B: the flat 0.8 -> 0.5 touchdown fall
-            carried the body on 0.5-0.7 of its weight for 45 ms while it manufactured a 2 cm dip from rest."}
-        minTotalLoadRatio: {type: double, default_value: 0.75, description: "Floor as a fraction of the robot's weight;
-            the quiet touchdowns carry >= 0.9 through the first 45 ms, the falls 0.5-0.7",
-            validation: {gt: [0.0], lt_eq: [1.0]}}
-        doubleSupportOnly: {type: bool, default_value: true, description: "Constrain only the nodes with both feet in
-            contact (the touchdown dip); false also floors single support, where the template's mid-stance crest
-            legitimately unloads the body"}
-        mu: {type: double, default_value: 0.1, description: "Relaxed barrier mu of the total vertical force floor",
-            validation: {gt: [0.0]}}
-        delta: {type: double, default_value: 20.0, description: "Relaxed barrier delta of the total vertical force floor
-            [N]; quadratic below this margin", validation: {gt: [0.0]}}
       jointPositionLimits:
         activate: {type: bool, default_value: true, description: "Enable joint position soft penalties using URDF lower and upper bounds"}
         mu: {type: double, default_value: 1200.0, description: "Barrier mu of the joint limits soft constraint"}
@@ -562,18 +547,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             the plane one stride further along, and the foot orientation terms (task-space foot cost, stance
             orientation feedback, friction cone) use the plane's normal instead of the vertical. Flat ground and
             tile fields are unchanged (no consistent slope). Needs useEstimate and terrainSpeedCap.enabled."}
-        stanceNormalMode: {type: string, default_value: "plane", description: "Run 32: the contact normal of a foot
-            that is already on the ground (stance orientation equality, friction cone, foot cost). plane: the
-            incline the cap reads now, for both feet (run 25 C) - at a tier change that re-targets a loaded sole
-            one or two solves after the touchdown and puts it on its edge. latched: a foot keeps the plane normal
-            that stood when its contact began, for the whole contact phase; the next landing is planned on the
-            current plane; flat ground unchanged (32 B: fixed the 5 deg crests, but held a 10 deg ramp's first
-            foot level for a whole stance - slope_10 falls). measured: a foot keeps the sole normal it measures
-            at the solve start (32 A, rejected on flat: a heel-struck sole is no longer levelled). tier: latched,
-            and a plane that has moved > 1 deg since the latch is adopted iff the measured sole is within 2 deg
-            of it (the ground already put the foot there), else the latched normal stands; the sole only
-            arbitrates between plane normals, it is never the target (32 C).",
-            validation: {one_of<>: [["plane", "latched", "measured", "tier"]]}}
       terrainSpeedCap:
         enabled: {type: bool, default_value: false, description: "Blind terrain speed cap (TerrainSpeedCap.h): when
             both feet are in contact, a sole-height difference of at least stepKnots[i] marks the ground as uneven
@@ -606,11 +579,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             sample against the standing plane: a sample whose rise is off by more than max(slopeConsistency x run,
             this) contradicts the plane and drops it (the first full stride onto a plateau); the sole noise of a
             stop's short closing steps stays within it and keeps the plane", validation: {gt: [0.0]}}
-        slopeHoldSeconds: {type: double, default_value: 0.0, description: "Seconds the foot references keep a
-            confirmed plane after a contradiction on a short base (a turn in place, a closing step) or within
-            holdSeconds of a raw step drops it to rough ground - a stale correct plane instead of the vertical
-            (run 32 C'': slope_10 turns). Two full-stride contradictions still drop it at once; a new plane
-            supersedes it. 0 disables (the vertical at once)", validation: {gt_eq: [0.0]}}
       targetDisplacementVelocity: {type: double, default_value: 0.5, description: "Nominal displacement velocity
           used for target arrival time [m/s]"}
       targetRotationVelocity: {type: double, default_value: 0.5, description: "Nominal rotation velocity used for
@@ -776,15 +744,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             stopped descending at least this far [m] above its planned swing height, while the plan descends or has
             finished, IS landed (it stands on ground higher than the plane). Needs descentVelocity > 0. 0 = off",
             validation: {gt_eq: [0.0]}}
-        probeWindow: {type: double, default_value: 0.0, description: "Probe (run 28): the planned touchdown of a foot
-            that is still descending faster than descentVelocity is held up to this long [s] past the planned time
-            (the first stride down off a crest reaches the plane the plateau laid with the ground 1.5-2.6 cm lower; the
-            plan otherwise loads the foot in the air and the body pivots onto it). Only while the sole descends: a
-            stopped sole is landed or loaded where it is, the late half's tile failure. Needs descentVelocity > 0. 0 =
-            off", validation: {gt_eq: [0.0]}}
-        probeDescent: {type: double, default_value: 0.0, description: "Probe (run 28): the held foot's touchdown target is
-            lowered at this rate [m/s] over the hold, so the swing keeps descending to find the ground instead of
-            hovering at the plane. Needs probeWindow > 0. 0 = hold only", validation: {gt_eq: [0.0]}}
       swingTrajectory:
         liftOffVelocity: {type: double, default_value: 0.05, description: "Swing foot lift-off vertical velocity [m/s]"}
         touchDownVelocity: {type: double, default_value: -0.0, description: "Swing foot touch-down vertical velocity

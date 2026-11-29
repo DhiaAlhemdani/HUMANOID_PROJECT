@@ -276,184 +276,38 @@ int main() {
     assert(done.heldFoot == -1 && std::isnan(hold[1].origin));
     assert(done.descendingRejections == 0 && done.blockedLandings == 0);
   }
-  // Probe (run 28): the late half for a sole that is still descending only.
+  // A sole still descending through the plane past its planned touchdown is merely late (the run 28
+  // schedule-level probe is gone): with a late window it eats the double support down to the minimum
+  // phase and nothing else in the schedule moves; with lateWindow 0 it is loaded where it is.
   {
-    ContactSyncSettings probe = s;
-    probe.heightThreshold = 0.01;
-    probe.descentVelocity = 0.05;
-    probe.blockedHeight = 0.01;
-    probe.probeWindow = 0.3;
-    probe.probeDescent = 0.15;
-    validateContactSyncSettings(probe);
-    // It needs the velocity terms, and probeDescent needs the window.
-    {
-      ContactSyncSettings bad = probe;
-      bad.descentVelocity = 0.0;
-      bad.blockedHeight = 0.0;
-      bool threw = false;
-      try {
-        validateContactSyncSettings(bad);
-      } catch (const std::invalid_argument&) {
-        threw = true;
+    ContactSyncSettings late = s;
+    late.heightThreshold = 0.01;
+    late.descentVelocity = 0.05;
+    late.blockedHeight = 0.01;
+    late.lateWindow = 0.3;
+    validateContactSyncSettings(late);
+    auto sch4 = makeSchedule();
+    feet_array_t<ContactSyncHold> hold4{};
+    feet_array_t<ContactSyncFootObservation> f4;
+    f4[1].soleHeight = -0.001;
+    f4[1].soleVelocity = -0.11;
+    f4[1].plannedHeight = -0.001;
+    f4[1].plannedVelocity = -0.11;
+    for (scalar_t t = 0.31; t < 0.5; t += 0.02) {
+      const auto r = synchroniseTouchdowns(late, t, f4, sch4, hold4);
+      if (r.heldFoot < 0) {
+        break;
       }
-      assert(threw);
-      bad = probe;
-      bad.probeWindow = 0.0;
-      threw = false;
-      try {
-        validateContactSyncSettings(bad);
-      } catch (const std::invalid_argument&) {
-        threw = true;
-      }
-      assert(threw);
+      assert(r.heldFoot == 1);
     }
-    // The first stride off a crest: at the planned touchdown (0.3) the right foot is at the plane, still
-    // going down at the swing's end velocity, the ground 2.6 cm lower. The event is pushed solve by solve.
-    auto sch = makeSchedule();
-    feet_array_t<ContactSyncHold> hold{};
-    feet_array_t<ContactSyncFootObservation> feet;
-    feet[0].soleHeight = 0.0;
-    feet[1].soleHeight = -0.001;
-    feet[1].soleVelocity = -0.11;
-    feet[1].plannedHeight = -0.001;
-    feet[1].plannedVelocity = -0.11;
-    const auto first = synchroniseTouchdowns(probe, 0.31, feet, sch, hold);
-    assert(first.heldFoot == 1 && first.probing && near(sch.eventTimes[1], 0.33) && near(hold[1].origin, 0.3));
-    assert(near(first.heldBy, 0.03) && first.descendingRejections == 1);
-    // The rest of the schedule slides with the touchdown: the double support keeps its 0.1 s.
-    assert(near(sch.eventTimes[2], 0.43) && near(sch.eventTimes[3], 0.73) && near(sch.eventTimes[4], 0.83));
-    feet[1].soleHeight = -0.012;  // below the plane, still descending: held on
-    const auto second = synchroniseTouchdowns(probe, 0.33, feet, sch, hold);
-    assert(second.heldFoot == 1 && second.probing && near(sch.eventTimes[1], 0.35) && near(second.heldBy, 0.05));
-    assert(near(sch.eventTimes[2], 0.45) && near(sch.eventTimes[4], 0.85));
-    // It touches the ramp and stops: landed (within the threshold of the lowered plan / on the plane), hold over.
-    feet[1].soleHeight = -0.026;
-    feet[1].soleVelocity = 0.0;
-    feet[1].plannedHeight = -0.026;
-    const auto landed = synchroniseTouchdowns(probe, 0.351, feet, sch, hold);
-    assert(landed.heldFoot == -1 && landed.advancedFoot == -1 && !landed.probing && std::isnan(hold[1].origin));
-    assert(near(sch.eventTimes[1], 0.35) && sch.modeAtTime(0.352) == STANCE);
-    // Landing while the pushed event is still ahead (the usual case: the push stays ahead of the solve):
-    // the early half pulls it to the solve time whatever its lead, and the push it did not use slides
-    // back - the stride after the touchdown keeps its planned phases.
-    {
-      ContactSyncSettings slow = probe;
-      slow.holdStep = 0.08;  // > earlyWindow 0.06, as the reference manager sets it on a slow solver
-      auto sch5 = makeSchedule();
-      feet_array_t<ContactSyncHold> hold5{};
-      feet_array_t<ContactSyncFootObservation> f5 = feet;
-      f5[1].soleHeight = -0.001;
-      f5[1].soleVelocity = -0.11;
-      f5[1].plannedHeight = -0.001;
-      f5[1].plannedVelocity = -0.11;
-      const auto h5 = synchroniseTouchdowns(slow, 0.31, f5, sch5, hold5);
-      assert(h5.heldFoot == 1 && h5.probing && near(sch5.eventTimes[1], 0.39) && near(h5.heldBy, 0.09));
-      assert(near(sch5.eventTimes[2], 0.49) && near(sch5.eventTimes[4], 0.89) && hold5[1].probing);
-      // Still ahead at 0.32 (lead 0.07, beyond the early window - the held foot is watched all the same),
-      // not landed: nothing moves.
-      f5[1].soleHeight = -0.003;
-      const auto a5 = synchroniseTouchdowns(slow, 0.32, f5, sch5, hold5);
-      assert(a5.heldFoot == -1 && a5.advancedFoot == -1 && near(sch5.eventTimes[1], 0.39) && near(hold5[1].origin, 0.3));
-      assert(a5.descendingRejections == 1);
-      // Lands at 0.325 (lead 0.065 > earlyWindow): touchdown at 0.324, the unused 0.066 s of the push slides
-      // back, the double support is 0.1 s again and the next swing 0.3 s.
-      f5[1].soleHeight = -0.004;
-      f5[1].soleVelocity = 0.0;
-      f5[1].plannedHeight = -0.004;
-      const auto l5 = synchroniseTouchdowns(slow, 0.325, f5, sch5, hold5);
-      assert(l5.advancedFoot == 1 && l5.heldFoot == -1 && std::isnan(hold5[1].origin) && !hold5[1].probing);
-      assert(near(sch5.eventTimes[1], 0.324) && near(sch5.eventTimes[2], 0.424) && near(sch5.eventTimes[3], 0.724) &&
-             near(sch5.eventTimes[4], 0.824));
-      // An unheld foot landing that far ahead of its event is left to the early window as before.
-      auto sch5b = makeSchedule();
-      feet_array_t<ContactSyncHold> hold5b{};
-      const auto u5 = synchroniseTouchdowns(slow, 0.23, f5, sch5b, hold5b);
-      assert(u5.advancedFoot == -1 && near(sch5b.eventTimes[1], 0.3));
-      assert(std::is_sorted(sch5.eventTimes.begin(), sch5.eventTimes.end(), std::less_equal<scalar_t>()));
-    }
-    // A probe needs a stride to follow: the last touchdown before a stand is loaded where it is.
-    {
-      ModeSchedule stop({0.0, 0.3, 0.4, 1.4}, {STANCE, LF, STANCE, STANCE, STANCE});
-      feet_array_t<ContactSyncHold> hold6{};
-      const auto r6 = synchroniseTouchdowns(probe, 0.31, feet, stop, hold6);
-      assert(r6.heldFoot == -1 && !r6.probing && near(stop.eventTimes[1], 0.3) && std::isnan(hold6[1].origin));
-    }
-    // A sole that has STOPPED in the air past its planned touchdown is not probed (lateWindow 0: loaded where
-    // it is) - the run 23 B tile failure was a stopped sole held and lifted. 1.5 cm up, plan at the plane:
-    // that is a blocked landing anyway; 5 mm up it is on the plane. Neither is held.
-    {
-      auto sch2 = makeSchedule();
-      feet_array_t<ContactSyncHold> hold2{};
-      feet_array_t<ContactSyncFootObservation> stopped;
-      stopped[0].soleHeight = 0.0;
-      stopped[1].soleHeight = 0.015;
-      stopped[1].soleVelocity = 0.0;
-      stopped[1].plannedHeight = -0.001;
-      stopped[1].plannedVelocity = 0.0;
-      const auto r = synchroniseTouchdowns(probe, 0.31, stopped, sch2, hold2);
-      assert(r.heldFoot == -1 && !r.probing && near(sch2.eventTimes[1], 0.3));
-      assert(r.blockedLandings == 0);  // not consulted: no window applies to a stopped sole
-      stopped[1].soleHeight = 0.005;
-      const auto r2 = synchroniseTouchdowns(probe, 0.31, stopped, sch2, hold2);
-      assert(r2.heldFoot == -1 && near(sch2.eventTimes[1], 0.3));
-      // Velocity unknown: no probe either (the height-only rule has nothing to say about descent).
-      stopped[1].soleHeight = 0.02;
-      stopped[1].soleVelocity = kNaN;
-      const auto r3 = synchroniseTouchdowns(probe, 0.31, stopped, sch2, hold2);
-      assert(r3.heldFoot == -1 && near(sch2.eventTimes[1], 0.3));
-      // Still 2 cm ABOVE the plane and descending at the planned time: a late swing (a slow foot, a higher
-      // tile under it), not a missing ground - loaded as before, not probed.
-      stopped[1].soleVelocity = -0.11;
-      stopped[1].plannedHeight = -0.001;
-      stopped[1].plannedVelocity = 0.0;
-      const auto r4 = synchroniseTouchdowns(probe, 0.31, stopped, sch2, hold2);
-      assert(r4.heldFoot == -1 && !r4.probing && near(sch2.eventTimes[1], 0.3));
-    }
-    // The window caps the hold: a hole. From 0.3 the foot descends with nothing under it; the pushes stop at
-    // 0.6 and the plan loads the foot where it is.
-    {
-      auto sch3 = makeSchedule();
-      feet_array_t<ContactSyncHold> hold3{};
-      feet_array_t<ContactSyncFootObservation> falling = feet;
-      falling[1].soleVelocity = -0.11;
-      falling[1].plannedVelocity = -0.11;
-      scalar_t t = 0.31;
-      ContactSyncResult r;
-      for (; t < 0.7; t += 0.02) {
-        falling[1].soleHeight = -0.001 - 0.11 * (t - 0.3);
-        falling[1].plannedHeight = falling[1].soleHeight;
-        r = synchroniseTouchdowns(probe, t, falling, sch3, hold3);
-        if (r.heldFoot < 0) {
-          break;
-        }
-        assert(sch3.eventTimes[1] <= 0.6 + 1e-9 && near(r.heldBy, sch3.eventTimes[1] - 0.3));
-      }
-      assert(t > 0.58 && near(sch3.eventTimes[1], 0.6) && std::isnan(hold3[1].origin));
-      // The whole gait is 0.3 s later, phase lengths untouched.
-      assert(near(sch3.eventTimes[2], 0.7) && near(sch3.eventTimes[3], 1.0) && near(sch3.eventTimes[4], 1.1));
-    }
-    // The late half proper (lateWindow, a sole merely not landed) still eats the double support instead.
-    {
-      ContactSyncSettings late = probe;
-      late.probeWindow = 0.0;
-      late.probeDescent = 0.0;
-      late.lateWindow = 0.3;
-      auto sch4 = makeSchedule();
-      feet_array_t<ContactSyncHold> hold4{};
-      feet_array_t<ContactSyncFootObservation> f4 = feet;
-      f4[1].soleHeight = -0.001;
-      f4[1].soleVelocity = -0.11;
-      f4[1].plannedHeight = -0.001;
-      f4[1].plannedVelocity = -0.11;
-      for (scalar_t t = 0.31; t < 0.5; t += 0.02) {
-        const auto r = synchroniseTouchdowns(late, t, f4, sch4, hold4);
-        assert(!r.probing);
-        if (r.heldFoot < 0) {
-          break;
-        }
-      }
-      assert(near(sch4.eventTimes[1], 0.38) && near(sch4.eventTimes[2], 0.4));
-    }
+    assert(near(sch4.eventTimes[1], 0.38) && near(sch4.eventTimes[2], 0.4));
+    assert(near(sch4.eventTimes[3], 0.7) && near(sch4.eventTimes[4], 0.8));
+    ContactSyncSettings off = late;
+    off.lateWindow = 0.0;
+    auto sch5 = makeSchedule();
+    feet_array_t<ContactSyncHold> hold5{};
+    const auto r5 = synchroniseTouchdowns(off, 0.31, f4, sch5, hold5);
+    assert(r5.heldFoot == -1 && near(sch5.eventTimes[1], 0.3) && std::isnan(hold5[1].origin));
   }
   return 0;
 }

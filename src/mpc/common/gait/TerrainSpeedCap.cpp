@@ -69,9 +69,6 @@ void validateTerrainSpeedCapSettings(const TerrainSpeedCapSettings& s) {
   if (!(s.slopeMinSeparation > 0.0) || !(s.slopeConsistency > 0.0) || !(s.slopeHeightTolerance > 0.0)) {
     throw std::invalid_argument("[TerrainSpeedCap] slopeMinSeparation, slopeConsistency and slopeHeightTolerance must be > 0");
   }
-  if (!(s.slopeHoldSeconds >= 0.0) || !std::isfinite(s.slopeHoldSeconds)) {
-    throw std::invalid_argument("[TerrainSpeedCap] slopeHoldSeconds must be finite and >= 0");
-  }
 }
 
 namespace {
@@ -142,16 +139,6 @@ void TerrainSpeedCap::takeSlopeSample(scalar_t time, const SlopeSample& sample, 
   } else if (fitsPlane(gradient_, sample)) {
     contradictions_ = std::max(0, contradictions_ - 1);
   } else if (++contradictions_ >= kRoughContradictions || !calmBefore || !strideBase) {
-    // A confirmed plane dropped by a short base or by a sample close behind a raw step keeps feeding the foot
-    // references for slopeHoldSeconds (run 32 C''): neither contradiction is evidence of a new plane, and the
-    // vertical they left behind on the 10 deg ramp tilted the soles 7-9 deg off the ground, whose heights then
-    // contradicted every sample after. Two full strides that contradict are a changed plane or rough ground,
-    // and drop the references at once as before.
-    const bool strideContradictions = contradictions_ >= kRoughContradictions && calmBefore && strideBase;
-    if (slopeConfirmed_ && !strideContradictions && settings_.slopeHoldSeconds > 0.0) {
-      heldGradient_ = gradient_;
-      heldUntil_ = time + settings_.slopeHoldSeconds;
-    }
     contradicted = true;
     rough_ = true;
     slopeConsistent_ = false;
@@ -258,8 +245,6 @@ void TerrainSpeedCap::reset() {
   pending_.setZero();
   contradictions_ = 0;
   slopeTime_ = std::numeric_limits<scalar_t>::quiet_NaN();
-  heldGradient_.setZero();
-  heldUntil_ = std::numeric_limits<scalar_t>::quiet_NaN();
 }
 
 scalar_t TerrainSpeedCap::update(scalar_t time, const contact_flag_t& contacts, const feet_array_t<scalar_t>& soleHeights,

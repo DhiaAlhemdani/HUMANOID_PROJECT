@@ -25,7 +25,7 @@ CONTROLLER_CPP = (ROOT / "src/controller/controller.cpp").read_text()
 CMAKE = (ROOT / "CMakeLists.txt").read_text()
 
 KEYS = ("enabled", "earlyWindow", "lateWindow", "heightThreshold", "holdStep", "minPhaseDuration", "descentVelocity",
-        "blockedHeight", "probeWindow", "probeDescent")
+        "blockedHeight")
 
 
 class ContactSyncContractTest(unittest.TestCase):
@@ -35,8 +35,7 @@ class ContactSyncContractTest(unittest.TestCase):
         self.assertFalse(schema["enabled"]["default_value"])
         # The schema defaults are the C++ struct defaults, so a config that only sets `enabled` gets the documented rule.
         for key, value in (("earlyWindow", 0.06), ("lateWindow", 0.0), ("heightThreshold", 0.002), ("holdStep", 0.02),
-                           ("minPhaseDuration", 0.02), ("descentVelocity", 0.0), ("blockedHeight", 0.0),
-                           ("probeWindow", 0.0), ("probeDescent", 0.0)):
+                           ("minPhaseDuration", 0.02), ("descentVelocity", 0.0), ("blockedHeight", 0.0)):
             self.assertEqual(schema[key]["default_value"], value, key)
             self.assertIn(f"scalar_t {key} = {value};", SYNC_H.replace("0.060", "0.06"), key)
 
@@ -52,37 +51,20 @@ class ContactSyncContractTest(unittest.TestCase):
         for key in KEYS[1:]:
             self.assertEqual(block[key], shipped.get(key, SCHEMA["ocs2"]["gait"]["contactSync"][key]["default_value"]), key)
 
-    def test_probe_is_a_candidate_and_wired_through(self):
-        # Run 28: the probe holds a still-descending foot and slides the schedule; the reference manager
-        # lowers that foot's target. Off in the G1 file; humanT28 = the shipped file + the two keys.
-        self.assertEqual(PARAMS["ocs2"]["gait"]["contactSync"]["probeWindow"], 0.0)
-        self.assertEqual(PARAMS["ocs2"]["gait"]["contactSync"]["probeDescent"], 0.0)
-        candidate = yaml.load((ROOT / "config/tuning/humanT28.yaml").read_text(), Loader=UniqueLoader)[NAME]["ros__parameters"]
-        self.assertEqual(candidate["ocs2"]["gait"]["contactSync"]["probeWindow"], 0.3)
-        self.assertEqual(candidate["ocs2"]["gait"]["contactSync"]["probeDescent"], 0.15)
-        shipped = dict(PARAMS["ocs2"]["gait"]["contactSync"])
-        probed = dict(candidate["ocs2"]["gait"]["contactSync"])
-        for key in ("probeWindow", "probeDescent"):
-            shipped.pop(key)
-            probed.pop(key)
-        self.assertEqual(shipped, probed)
-        # Run 28 B: a probe needs the sole AT the plane and descending (the Descending landing), a stride to
-        # follow, slides the unused push back on landing; a held event outlives the policy (hold >= 3 solve periods).
-        self.assertIn("const bool descending = landing == ContactSyncLanding::Descending;", SYNC_CPP)
-        self.assertIn("descending && strideFollows ? settings.probeWindow : 0.0", SYNC_CPP)
-        self.assertIn("events[i] += shift;", SYNC_CPP)
-        self.assertIn("events[i] -= unused;", SYNC_CPP)
+    def test_held_events_outlive_the_policy_and_the_probe_is_gone(self):
+        # Run 28 A: a held event must outlive the policy that carries it (hold >= 3 solve periods); a held foot
+        # that lands is synchronised whatever its lead. The run 28 schedule-level probe (probeWindow /
+        # probeDescent, a still-descending sole holding its touchdown and sliding the schedule) was retired
+        # after four falls in four runs and removed from the code: the late half is lateWindow only.
         self.assertIn("(lead > settings.earlyWindow && !held)", SYNC_CPP)
-        self.assertIn("bool probing = false;", SYNC_H)
         self.assertIn("struct ContactSyncHold {", SYNC_H)
         self.assertIn("constexpr scalar_t kHoldPeriods = 3.0;", REFMGR_CPP)
         self.assertIn("synchroniseTouchdowns(settings, initTime, feet, modeSchedule, contactSyncHold_);", REFMGR_CPP)
-        for needle in ("probeOffset_[static_cast<size_t>(result.heldFoot)] = contactSync_.probeDescent * result.heldBy;",
-                       "applyProbeOffsets(initTime, modeSchedule, touchDownHeights);",
-                       "applyProbeOffsets(initTime, modeSchedule, plan.touchDownHeights);"):
-            self.assertIn(needle, REFMGR_CPP, needle)
-        for needle in ('"contact_sync/probed", "contact_sync/probe_depth"', "contactSyncProbedCount()", "contactSyncProbeDepth()"):
-            self.assertIn(needle, CONTROLLER_CPP, needle)
+        self.assertIn("const scalar_t window = settings.lateWindow;", SYNC_CPP)
+        for text in (SYNC_H, SYNC_CPP, REFMGR_CPP, CONTROLLER_CPP, BUILDER):
+            self.assertNotIn("probe", text.lower())
+        self.assertNotIn("probeWindow", yaml.dump(SCHEMA))
+        self.assertFalse((ROOT / "config/tuning/humanT28.yaml").exists())
 
     def test_builder_copies_every_key_and_validates(self):
         for key in KEYS:

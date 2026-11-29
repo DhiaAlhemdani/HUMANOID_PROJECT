@@ -149,8 +149,6 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.contactSync.minPhaseDuration = p.gait.contactSync.minPhaseDuration;
   config.contactSync.descentVelocity = p.gait.contactSync.descentVelocity;
   config.contactSync.blockedHeight = p.gait.contactSync.blockedHeight;
-  config.contactSync.probeWindow = p.gait.contactSync.probeWindow;
-  config.contactSync.probeDescent = p.gait.contactSync.probeDescent;
   ocs2::humanoid::validateContactSyncSettings(config.contactSync);
 
   // --- blind terrain speed cap ---
@@ -163,7 +161,6 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.terrainSpeedCap.slopeMinSeparation = p.reference.terrainSpeedCap.slopeMinSeparation;
   config.terrainSpeedCap.slopeConsistency = p.reference.terrainSpeedCap.slopeConsistency;
   config.terrainSpeedCap.slopeHeightTolerance = p.reference.terrainSpeedCap.slopeHeightTolerance;
-  config.terrainSpeedCap.slopeHoldSeconds = p.reference.terrainSpeedCap.slopeHoldSeconds;
   ocs2::humanoid::validateTerrainSpeedCapSettings(config.terrainSpeedCap);
 
   // --- swing trajectory ---
@@ -328,11 +325,6 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.activateJointVelocityLimits = p.constraints.jointVelocityLimits.activate;
   config.activateJointTorqueLimits = p.constraints.jointTorqueLimits.activate;
   config.activateLegSelfCollision = p.constraints.legSelfCollision.activate;
-  config.totalVerticalForce.activate = p.constraints.totalVerticalForce.activate;
-  config.totalVerticalForce.minTotalLoadRatio = p.constraints.totalVerticalForce.minTotalLoadRatio;
-  config.totalVerticalForce.doubleSupportOnly = p.constraints.totalVerticalForce.doubleSupportOnly;
-  config.totalVerticalForce.mu = p.constraints.totalVerticalForce.mu;
-  config.totalVerticalForce.delta = p.constraints.totalVerticalForce.delta;
   costs.footCollisionConfig.leftAnkleFrame = p.constraints.legSelfCollision.leftAnkleFrame;
   costs.footCollisionConfig.rightAnkleFrame = p.constraints.legSelfCollision.rightAnkleFrame;
   costs.footCollisionConfig.footCollisionSphereRadius = p.constraints.legSelfCollision.footCollisionSphereRadius;
@@ -455,12 +447,6 @@ ocs2::humanoid::WbIdMpcInterface::Config buildWholeBodyInverseDynamicsMpcConfig(
   config.useTerrainHeightEstimate = p.reference.groundHeight.useEstimate;
   config.maxTerrainHeightStep = p.reference.groundHeight.maxStepPerSolve;
   config.followSlope = p.reference.groundHeight.followSlope;
-  config.stanceNormalMode = p.reference.groundHeight.stanceNormalMode;
-  if (config.stanceNormalMode != "plane" && config.stanceNormalMode != "latched" && config.stanceNormalMode != "measured" &&
-      config.stanceNormalMode != "tier") {
-    throw std::invalid_argument("[whole_body_inverse_dynamics_mpc_config_builder] reference.groundHeight.stanceNormalMode must be "
-                                "plane, latched, measured or tier (got '" + config.stanceNormalMode + "')");
-  }
   if (config.followSlope && !(config.useTerrainHeightEstimate && config.terrainSpeedCap.enabled)) {
     throw std::invalid_argument(
       "[whole_body_inverse_dynamics_mpc_config_builder] reference.groundHeight.followSlope needs "

@@ -23,7 +23,6 @@
 #include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdTorsoTiltCost.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdFootAccelerationConstraintCppAd.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdTorqueWindow.h"
-#include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdTotalVerticalForceConstraint.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdWheelContactConstraintCppAd.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/initialization/WbIdInitializer.h"
 
@@ -120,8 +119,6 @@ class WbIdMpcInterface final : public RobotInterface {
     bool activateJointTorqueLimits = true;
     bool activateLegSelfCollision = true;
     ArmBodyCollisionConfig armSelfCollision;
-    //! Floor on the planned total vertical contact force (WbIdTotalVerticalForceConstraint); off by default.
-    WbIdTotalVerticalForceConstraint::Config totalVerticalForce;
 
     //! Time span from the start of the horizon in which the joint-torque rows of the
     //! inverse dynamics and the torque limits apply; < 0 for the whole horizon.
@@ -147,9 +144,6 @@ class WbIdMpcInterface final : public RobotInterface {
     scalar_t maxTerrainHeightStep = 0.01;
     //! Foot references follow the incline the cap reads (SlopeFootReference.h); needs both of the above on.
     bool followSlope = false;
-    //! Run 32: the contact normal of a foot already on the ground - "plane" (default), "latched", "measured",
-    //! "tier" (SwitchedModelReferenceManager::StanceNormalMode).
-    std::string stanceNormalMode = "plane";
 
     std::vector<TaskSpaceCostConfig> taskSpaceCosts;
   };

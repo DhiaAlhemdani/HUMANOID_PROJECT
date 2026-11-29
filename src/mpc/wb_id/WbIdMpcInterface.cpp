@@ -28,7 +28,6 @@
 #include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdWrenchStateSwingCost.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdJointVelocityLimitConstraint.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdRneaConstraintCppAd.h"
-#include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdTotalVerticalForceConstraint.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdWrenchStateConstraint.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/dynamics/WbIdDynamics.h"
 
@@ -95,10 +94,6 @@ WbIdMpcInterface::WbIdMpcInterface(Config config, bool setupOCP)
   referenceManagerPtr_->setCaptureFootPlacementSettings(config_.captureFootPlacement);
   referenceManagerPtr_->setUseTerrainHeightEstimate(config_.useTerrainHeightEstimate, config_.maxTerrainHeightStep);
   referenceManagerPtr_->setSlopeFootReference(config_.followSlope);
-  referenceManagerPtr_->setStanceNormalMode(config_.stanceNormalMode == "latched"    ? SwitchedModelReferenceManager::StanceNormalMode::Latched
-                                            : config_.stanceNormalMode == "measured" ? SwitchedModelReferenceManager::StanceNormalMode::Measured
-                                            : config_.stanceNormalMode == "tier"     ? SwitchedModelReferenceManager::StanceNormalMode::Tier
-                                                                                     : SwitchedModelReferenceManager::StanceNormalMode::Plane);
 
   if (config_.initialState.size() != static_cast<Eigen::Index>(mpcRobotModelPtr_->getStateDim())) {
     throw std::invalid_argument("[WbIdMpcInterface] initialState size (" + std::to_string(config_.initialState.size()) +
@@ -232,27 +227,6 @@ void WbIdMpcInterface::setupOptimalControlProblem() {
         std::make_unique<StateInputSoftConstraint>(
             std::make_unique<WbIdJointTorqueLimitConstraint>(*mpcRobotModelPtr_, config_.torqueLimits, torqueWindowPtr_),
             std::make_unique<RelaxedBarrierPenalty>(config_.torqueLimitBarrierConfig)));
-  }
-  if (config_.totalVerticalForce.activate) {
-    // Floor on the planned total vertical contact force (run 30 B): the plan may lower the body no
-    // faster than (1 - ratio) g on the constrained nodes, whatever the height reference asks.
-    const auto& tvf = config_.totalVerticalForce;
-    const scalar_t weight = pinocchio::computeTotalMass(pinocchioInterfacePtr_->getModel()) * 9.81;
-    std::array<size_t, N_CONTACTS> forceStart{};
-    for (size_t c = 0; c < N_CONTACTS; ++c) {
-      forceStart[c] = mpcRobotModelPtr_->getContactForceStartIndices(c);
-    }
-    const SwitchedModelReferenceManager* referenceManager = referenceManagerPtr_.get();
-    auto contactFlags = [referenceManager](scalar_t time) { return referenceManager->getContactFlags(time); };
-    std::cerr << "[WbIdMpcInterface] total vertical force floor " << tvf.minTotalLoadRatio * weight << " N ("
-              << tvf.minTotalLoadRatio << " x " << weight << " N), " << (tvf.doubleSupportOnly ? "double support" : "any stance")
-              << " nodes, barrier mu " << tvf.mu << " delta " << tvf.delta << " N" << std::endl;
-    problemPtr_->softConstraintPtr->add(
-        "totalVerticalForceFloor",
-        std::make_unique<StateInputSoftConstraint>(
-            std::make_unique<WbIdTotalVerticalForceConstraint>(std::move(contactFlags), forceStart, mpcRobotModelPtr_->getInputDim(),
-                                                               tvf.minTotalLoadRatio * weight, tvf.doubleSupportOnly),
-            std::make_unique<RelaxedBarrierPenalty>(RelaxedBarrierPenalty::Config(tvf.mu, tvf.delta))));
   }
 
   // Contacts.

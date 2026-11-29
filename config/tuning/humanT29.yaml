@@ -563,17 +563,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           activate: true
           mu: 0.6
           delta: 0.03
-        # Floor on the planned total vertical contact force in double support (run 30 B candidate,
-        # config/tuning/humanT30b.yaml): sum fz >= minTotalLoadRatio * m g, i.e. the plan may lower the
-        # body no faster than (1 - ratio) g. Off until the suites decide; see
-        # docs/results/human_gait_template.md "Base height at the six switches".
-        totalVerticalForce:
-          activate: false
-          minTotalLoadRatio: 0.75
-          doubleSupportOnly: true
-          mu: 0.1
-          delta: 20.0
-
         jointPositionLimits:
           activate: true
           # Lower/upper joint position bounds come from the URDF.
@@ -757,7 +746,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           # normal for the foot orientation (a level sole on a 10 deg ramp rests on its heel or toe edge).
           # Needs useEstimate and terrainSpeedCap.enabled; config/tuning/humanT25c.yaml carries it.
           followSlope: true
-          stanceNormalMode: "plane"
 
         # Blind terrain speed cap (TerrainSpeedCap.h, run 24): a sole-height difference of stepKnots[i]
         # between the two stance feet marks the ground as uneven at tier i for holdSeconds and caps the
@@ -777,7 +765,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           slopeMinSeparation: 0.08
           slopeConsistency: 0.03
           slopeHeightTolerance: 0.01   # run 25 E: a standing plane falls only to a sample off by more than this in height
-          slopeHoldSeconds: 0.0        # run 32 C'': > 0 keeps a confirmed plane for the foot references after a short-base contradiction instead of the vertical; off until it passes the gate (humanT33a)
 
         # Gait-phase-locked arm swing superimposed on the nominal arm posture (left arm forward while
         # the right leg swings). Off: the arms only hold the nominal posture, and whatever arm motion
@@ -878,10 +865,6 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           minPhaseDuration: 0.02
           descentVelocity: 0.05
           blockedHeight: 0.01
-          # Probe (run 28, candidate config/tuning/humanT28.yaml): hold a still-descending foot past its planned
-          # touchdown and take its target down to find the ground (the first stride off a crest). Off here.
-          probeWindow: 0.0
-          probeDescent: 0.0
 
         # Swing-foot trajectory, shared by every template.
         swingTrajectory:

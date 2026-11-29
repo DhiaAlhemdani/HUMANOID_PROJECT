@@ -54,14 +54,7 @@ SwitchedModelReferenceManager::SwitchedModelReferenceManager(std::shared_ptr<Gai
       swingTrajectoryPtr_(std::move(swingTrajectoryPtr)),
       // The reference manager gets a copy of the pinocchio model to use for initializing the ground height
       pinocchioInterface_(pinocchioInterface),
-      mpcRobotModelPtr_(&mpcRobotModel) {
-  for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
-    stanceNormalX_[foot].store(0.0);
-    stanceNormalY_[foot].store(0.0);
-    stanceNormalZ_[foot].store(1.0);
-    stanceNormalUntil_[foot].store(-std::numeric_limits<scalar_t>::infinity());
-  }
-}
+      mpcRobotModelPtr_(&mpcRobotModel) {}
 
 /******************************************************************************************************/
 /******************************************************************************************************/
@@ -651,9 +644,6 @@ void SwitchedModelReferenceManager::modifyReferences(scalar_t initTime,
   } else {
     terrainSpeedCapValue_.store(std::numeric_limits<scalar_t>::infinity());  // those modes pace themselves
   }
-  // After contactSync (an advanced touchdown counts as contact now) and before the costs and constraints read
-  // getContactNormal for this solve.
-  updateStanceNormals(initTime, initState, modeSchedule);
   const auto& swingHeights = gaitSchedulePtr_->getSwingHeightSequence();
 
   if (stairPlan) {
@@ -736,17 +726,6 @@ void SwitchedModelReferenceManager::modifyReferences(scalar_t initTime,
     if (slopeFootReference_ && useTerrainHeightEstimate_ && slopePlaneRead() && wellFormed) {
       // On an incline the cap has read: per-foot support heights on the plane (SlopeFootReference.h).
       updateSwingOnSlope(initTime, initState, modeSchedule, swingHeights);
-    } else if (wellFormed && (probeOffset_[0] > 0.0 || probeOffset_[1] > 0.0)) {
-      // Flat estimate with a probed foot: the single-height update, with that foot's target lowered.
-      const scalar_array_t liftOff(modeSchedule.modeSequence.size(), terrainHeight);
-      const scalar_array_t touchDown(modeSchedule.modeSequence.size(),
-                                     terrainHeight + swingTrajectoryPtr_->getConfig().touchDownHeightOffset);
-      feet_array_t<scalar_array_t> liftOffHeights;
-      liftOffHeights.fill(liftOff);
-      feet_array_t<scalar_array_t> touchDownHeights;
-      touchDownHeights.fill(touchDown);
-      applyProbeOffsets(initTime, modeSchedule, touchDownHeights);
-      swingTrajectoryPtr_->update(modeSchedule, liftOffHeights, touchDownHeights, swingHeights);
       slopeNextTouchDownHeight_.store(std::numeric_limits<scalar_t>::quiet_NaN());
     } else {
       swingTrajectoryPtr_->update(modeSchedule, terrainHeight, swingHeights);
@@ -952,16 +931,6 @@ void SwitchedModelReferenceManager::applyContactSync(scalar_t initTime, const ve
   }
   contactSyncPreviousTime_ = initTime;
   const ContactSyncResult result = synchroniseTouchdowns(settings, initTime, feet, modeSchedule, contactSyncHold_);
-  // The probe: a held foot's touchdown target goes down with the hold (ContactSync.h), read by the swing
-  // planner update later in this solve; a foot not held this solve has no offset.
-  probeOffset_.fill(0.0);
-  if (result.heldFoot >= 0 && result.probing && contactSync_.probeDescent > 0.0) {
-    probeOffset_[static_cast<size_t>(result.heldFoot)] = contactSync_.probeDescent * result.heldBy;
-  }
-  contactSyncProbeDepth_.store(result.heldFoot >= 0 ? probeOffset_[static_cast<size_t>(result.heldFoot)] : 0.0);
-  if (result.probing) {
-    contactSyncProbed_.fetch_add(1);
-  }
   if (result.blockedLandings > 0) {
     contactSyncBlocked_.fetch_add(static_cast<size_t>(result.blockedLandings));
   }
@@ -1009,9 +978,7 @@ void SwitchedModelReferenceManager::updateTerrainSpeedCap(scalar_t initTime, con
   terrainSpeedCapValue_.store(cap);
   terrainStepCount_.store(terrainSpeedCap_.stepCount());
   terrainLastStep_.store(terrainSpeedCap_.lastStep());
-  // The standing plane, else (slopeHoldSeconds > 0, run 32 C'') the confirmed plane a short-base contradiction
-  // dropped within the hold, else flat. Telemetry reads the same plane the references follow.
-  const vector2_t gradient = terrainSpeedCap_.followedGradient();
+  const vector2_t gradient = terrainSpeedCap_.slopeConsistent() ? terrainSpeedCap_.gradient() : vector2_t::Zero();
   terrainSlope_.store(gradient.dot(heading));  // telemetry: the plane's rise along the heading
   // The plane the foot references follow (getContactNormal, the swing update): zero while flat or off. A plane
   // under 0.01 (0.6 deg: the first sample of a stand, the sole noise of a flat stride) is flat - the flat-ground
@@ -1020,98 +987,6 @@ void SwitchedModelReferenceManager::updateTerrainSpeedCap(scalar_t initTime, con
   const vector2_t followed = slopeFootReference_ && gradient.norm() >= kFlatGradient ? gradient : vector2_t::Zero();
   slopeGradientX_.store(followed(0));
   slopeGradientY_.store(followed(1));
-}
-
-void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const vector_t& initState,
-                                                        const ModeSchedule& modeSchedule) {
-  constexpr scalar_t kNone = -std::numeric_limits<scalar_t>::infinity();
-  if (stanceNormalMode_ == StanceNormalMode::Plane) {
-    for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
-      stanceNormalUntil_[foot].store(kNone);
-      stanceNormalHeld_[foot] = false;
-    }
-    return;
-  }
-  const contact_flag_t contacts = modeNumber2StanceLeg(modeSchedule.modeAtTime(initTime));
-  const auto& eventTimes = modeSchedule.eventTimes;
-  const auto& modes = modeSchedule.modeSequence;
-  const bool wellFormed = eventTimes.size() + 1 == modes.size();
-  const size_t current = static_cast<size_t>(std::upper_bound(eventTimes.begin(), eventTimes.end(), initTime) - eventTimes.begin());
-  // The plane's normal as read this solve (updateTerrainSpeedCap ran before this): what a landing is planned on.
-  const scalar_t gx = slopeGradientX_.load();
-  const scalar_t gy = slopeGradientY_.load();
-  const vector3_t planeNormal = (gx != 0.0 || gy != 0.0) ? vector3_t(-gx, -gy, 1.0).normalized() : vector3_t(0.0, 0.0, 1.0);
-  const bool measured = stanceNormalMode_ == StanceNormalMode::Measured;
-  const bool tier = stanceNormalMode_ == StanceNormalMode::Tier;
-  // Tier: a changed plane is adopted for a held foot only when the sole the foot actually has agrees with it
-  // (the ground has already put the foot on that plane, so the re-target carries no error); a sole that still
-  // agrees with the latched normal is on the old tier and keeps it. Degrees, as cosines.
-  constexpr scalar_t kTierPlaneChangeCos = 0.99985;  // 1 deg: below this the plane has not moved, no FK
-  constexpr scalar_t kTierAgreeCos = 0.99939;        // 2 deg: the sole is on the plane
-  bool fkDone = false;
-  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
-  auto soleNormal = [&](size_t foot) {
-    const auto& model = pinocchioInterface_.getModel();
-    auto& data = pinocchioInterface_.getData();
-    if (!fkDone) {
-      pinocchio::forwardKinematics(model, data, mpcRobotModelPtr_->getGeneralizedCoordinates(initState));
-      fkDone = true;
-    }
-    const auto frameId = model.getFrameId(contactNames[foot]);
-    vector3_t n = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
-    return n;
-  };
-  for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
-    if (!contacts[foot]) {
-      stanceNormalUntil_[foot].store(kNone);
-      stanceNormalHeld_[foot] = false;
-      continue;
-    }
-    vector3_t normal;
-    if (measured) {
-      // The contact frame's z axis is what the stance orientation equality compares with the normal
-      // (rotationMatrixDistanceToPlane), so this normal makes that tilt zero at the solve start by construction.
-      normal = soleNormal(foot);
-      // A sole more than 60 deg from level is not standing on anything the constraint should hold: plane normal.
-      if (!normal.allFinite() || normal(2) < 0.5) {
-        stanceNormalUntil_[foot].store(kNone);
-        stanceNormalHeld_[foot] = false;
-        continue;
-      }
-      normal.normalize();
-    } else if (stanceNormalHeld_[foot]) {
-      // Latched / tier: the normal that stood when this contact began stays; only the phase end is refreshed.
-      normal = vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
-      if (tier && normal.dot(planeNormal) < kTierPlaneChangeCos) {
-        // The plane moved since the latch (a tier change, or the fit converging). Ask the sole: on the new
-        // plane -> adopt it (the equality then agrees with the ground); on the latched normal, in between, or
-        // unreadable -> keep what stands.
-        const vector3_t sole = soleNormal(foot);
-        if (sole.allFinite() && sole(2) > 0.5 && sole.normalized().dot(planeNormal) >= kTierAgreeCos) {
-          normal = planeNormal;
-        }
-      }
-    } else {
-      // Latched / tier, first solve of this contact (or of the controller): the plane as read now.
-      normal = planeNormal;
-    }
-    // Until the end of the contact phase that contains the solve start; the next phase (after a swing) is a new
-    // landing, planned on the plane.
-    scalar_t until = std::numeric_limits<scalar_t>::infinity();
-    if (wellFormed) {
-      for (size_t e = current; e < eventTimes.size(); ++e) {
-        if (!modeNumber2StanceLeg(modes[e + 1])[foot]) {
-          until = eventTimes[e];
-          break;
-        }
-      }
-    }
-    stanceNormalX_[foot].store(normal(0));
-    stanceNormalY_[foot].store(normal(1));
-    stanceNormalZ_[foot].store(normal(2));
-    stanceNormalUntil_[foot].store(until);
-    stanceNormalHeld_[foot] = true;
-  }
 }
 
 void SwitchedModelReferenceManager::updateSwingOnSlope(scalar_t initTime, const vector_t& initState,
@@ -1143,7 +1018,6 @@ void SwitchedModelReferenceManager::updateSwingOnSlope(scalar_t initTime, const 
     }
   }
   SlopeFootReferencePlan plan = planSlopeFootReference(input, modeSchedule.eventTimes, contactSequence);
-  applyProbeOffsets(initTime, modeSchedule, plan.touchDownHeights);
   swingTrajectoryPtr_->update(modeSchedule, plan.liftOffHeights, plan.touchDownHeights, swingHeights);
 
   // Diagnostics: the next touchdown's planned height.
@@ -1159,23 +1033,6 @@ void SwitchedModelReferenceManager::updateSwingOnSlope(scalar_t initTime, const 
     }
   }
   slopeNextTouchDownHeight_.store(next);
-}
-
-void SwitchedModelReferenceManager::applyProbeOffsets(scalar_t initTime, const ModeSchedule& modeSchedule,
-                                                      feet_array_t<scalar_array_t>& touchDownHeights) const {
-  // The held foot is still swinging in the schedule (its touchdown was pushed past initTime); the planner
-  // reads the touchdown height at the swing's last mode, so every swing mode of the current swing is lowered.
-  const auto& events = modeSchedule.eventTimes;
-  const auto& modes = modeSchedule.modeSequence;
-  const size_t k = static_cast<size_t>(std::upper_bound(events.begin(), events.end(), initTime) - events.begin());
-  for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
-    if (!(probeOffset_[foot] > 0.0)) {
-      continue;
-    }
-    for (size_t p = k; p < modes.size() && p < touchDownHeights[foot].size() && !modeNumber2StanceLeg(modes[p])[foot]; ++p) {
-      touchDownHeights[foot][p] -= probeOffset_[foot];
-    }
-  }
 }
 
 feet_array_t<vector3_t> SwitchedModelReferenceManager::computeFeetPositions(const vector_t& initState) {

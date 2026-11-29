@@ -362,10 +362,7 @@ def _counter(name):
         return None
     v = v[np.isfinite(v)]
     return int(v[-1] - v[0]) if v.size else 0
-agg["contact_sync"] = {k: _counter(f"contact_sync/{k}") for k in ("advanced", "held", "blocked", "descending", "probed")}
-# Probe (run 28): deepest lowering of a held foot's target over the run [m] (None for bags without the column).
-probe_depth = sc("contact_sync/probe_depth")
-agg["probe_depth_max"] = round(float(np.nanmax(probe_depth)), 4) if probe_depth is not None and np.isfinite(probe_depth).any() else None
+agg["contact_sync"] = {k: _counter(f"contact_sync/{k}") for k in ("advanced", "held", "blocked", "descending")}
 # Touchdown search (run 29): servo ticks a foot was held out of contact (solver counter), searches and the
 # longest one [s] from the 500 Hz wbc/search column (0 none, 1 left, 2 right).
 search = tc("wbc/search")
@@ -393,7 +390,6 @@ print(f"SUITE {TITLE} | survived={agg['survived']} fell_at={agg['fell_at']} | st
       f"transitions ({len(trans)}): jerk max {agg['transition_jerk_max']} acc_hf max {agg['transition_acc_hf_max']} "
       f"tau_rate max {agg['transition_tau_rate_max']} | worst: {agg.get('worst_transition')}"
       + (" | contact_sync " + " ".join(f"{k} {v}" for k, v in agg["contact_sync"].items() if v is not None)
-         + (f" probe_depth_max {agg['probe_depth_max']:.3f}" if agg["probe_depth_max"] is not None else "")
          if agg["contact_sync"]["advanced"] is not None else "")
       + (f" | terrain steps {agg['terrain_steps']} cap {agg['cap_frac']:.0%} of solves" if agg["cap_frac"] is not None else "")
       + (f" | search ticks {agg['search_ticks']} searches {agg['searches']} longest {agg['search_longest_s']} s"

@@ -27,7 +27,7 @@ FLAGS = {
 class ConstraintActivationContractTest(unittest.TestCase):
     def test_existing_constraints_have_enabled_defaults_and_builder_mappings(self):
         header = (ROOT / "include/legged_robot_mpc_controller/mpc/wb_id/WbIdMpcInterface.h").read_text()
-        self.assertEqual(set(PARAMS["ocs2"]["constraints"]), set(FLAGS) | {"armSelfCollision", "totalVerticalForce"})
+        self.assertEqual(set(PARAMS["ocs2"]["constraints"]), set(FLAGS) | {"armSelfCollision"})
         for name, (flag, _) in FLAGS.items():
             with self.subTest(constraint=name):
                 self.assertIs(PARAMS["ocs2"]["constraints"][name]["activate"], True)
@@ -44,40 +44,6 @@ class ConstraintActivationContractTest(unittest.TestCase):
         guard = block(INTERFACE, "if (config_.armSelfCollision.activate)")
         self.assertIn('"armSelfCollision"', guard)
         self.assertIn("std::make_unique<ArmBodyCollisionSoftConstraint>", guard)
-
-    def test_total_vertical_force_floor_is_opt_in_and_guarded(self):
-        """Run 30 B: the DS total-fz floor ships off; both yamls, the builder and the OCP guard agree."""
-        schema = SCHEMA["ocs2"]["constraints"]["totalVerticalForce"]
-        params = PARAMS["ocs2"]["constraints"]["totalVerticalForce"]
-        self.assertIs(schema["activate"]["default_value"], False)
-        self.assertIs(params["activate"], False)
-        self.assertEqual(set(schema), {"activate", "minTotalLoadRatio", "doubleSupportOnly", "mu", "delta"})
-        self.assertEqual(set(params), set(schema))
-        self.assertEqual(schema["minTotalLoadRatio"]["validation"], {"gt": [0.0], "lt_eq": [1.0]})
-        self.assertEqual(params["minTotalLoadRatio"], schema["minTotalLoadRatio"]["default_value"])
-        self.assertIs(params["doubleSupportOnly"], True)
-        for name in ("activate", "minTotalLoadRatio", "doubleSupportOnly", "mu", "delta"):
-            self.assertIn(f"config.totalVerticalForce.{name} = p.constraints.totalVerticalForce.{name};", BUILDER)
-        header = (ROOT / "include/legged_robot_mpc_controller/mpc/wb_id/WbIdMpcInterface.h").read_text()
-        self.assertIn("WbIdTotalVerticalForceConstraint::Config totalVerticalForce;", header)
-        guard = block(INTERFACE, "if (config_.totalVerticalForce.activate)")
-        self.assertIn('"totalVerticalForceFloor"', guard)
-        self.assertEqual(INTERFACE.count('"totalVerticalForceFloor"'), 1)
-        self.assertIn("std::make_unique<WbIdTotalVerticalForceConstraint>", guard)
-        self.assertIn("RelaxedBarrierPenalty::Config(tvf.mu, tvf.delta)", guard)
-        self.assertIn("tvf.minTotalLoadRatio * weight", guard)
-        self.assertIn("computeTotalMass(pinocchioInterfacePtr_->getModel()) * 9.81", guard)
-        self.assertIn("referenceManager->getContactFlags(time)", guard)
-        constraint = (ROOT / "include/legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdTotalVerticalForceConstraint.h").read_text()
-        for field, default in (("activate", "false"), ("minTotalLoadRatio", "0.75"), ("doubleSupportOnly", "true"),
-                               ("mu", "0.1"), ("delta", "20.0")):
-            self.assertRegex(constraint, rf"{field} = {default};")
-        self.assertEqual(schema["mu"]["default_value"], 0.1)
-        self.assertEqual(schema["delta"]["default_value"], 20.0)
-        self.assertEqual(schema["minTotalLoadRatio"]["default_value"], 0.75)
-        self.assertIs(schema["doubleSupportOnly"]["default_value"], True)
-        cmake = (ROOT / "CMakeLists.txt").read_text()
-        self.assertIn("wb_id_total_vertical_force_test", cmake)
 
     def test_all_switch_combinations_are_declared_parameters(self):
         for values in product((False, True), repeat=len(FLAGS)):

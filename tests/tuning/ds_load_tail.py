@@ -3,10 +3,10 @@
 
 usage: ds_load_tail.py <case_dir> [<case_dir> ...] [--floor 245] [--window 0.06]
 
-Run 30 B's floor (ocs2.constraints.totalVerticalForce) only acts when a plan tries to carry the body on
-less than `floor` N while both feet are down; a run where no plan tried shows nothing at the switches
-(humanT30b_1 speeds: Σ ≥ 289 N at all six 0.8 → 0.5 touchdowns - as quiet baseline runs are). This looks at
-every double-support phase of a run instead: the commanded plan Σ fz (plan_wrench/*/fz, the policy in
+A floor on the planned double-support Σ fz (run 30 B, removed after it failed the slope gate) only acts when a
+plan tries to carry the body on less than `floor` N while both feet are down; a run where no plan tried shows
+nothing at the switches (Σ ≥ 289 N at all six 0.8 → 0.5 touchdowns in a quiet run). This looks at every
+double-support phase of a run instead (run 31 used it to dose the double-support vz cost): the commanded plan Σ fz (plan_wrench/*/fz, the policy in
 force) in the first `window` s after each touchdown switch, its minimum per phase, and the run-wide
 distribution of Σ over all double-support samples. A floor that is active truncates the low tail at
 ≈ floor + delta; a baseline run extends it to 170 N at its bad touchdowns.

@@ -3666,3 +3666,25 @@ until a second slope_10 turns run says otherwise.
 `plane` read a held value - non-`none` while `cap` shows roughness tiers - and what are the two soles' angles
 against it?), and optionally `fall_anatomy.py tuning_results/humanT33a_S5__omni --peak pitch` for the 29° flat
 first-step stumble (the run 30 B first-step event, now at its largest).
+
+### Run 33 - closed. The fitter-policy thread is closed; the dead mechanisms are removed
+
+Four candidates in a row (32 A `measured`, 32 B `latched`, 32 C `tier`, 33 A `hold`) failed the slope_10
+gate at the same script (`turns`) while leaving the recipe's own two slope_10 falls (`stops`, `omni` at
+the ramp toe) untouched. The mechanism is common to all four: at the ramp onset the feet are on two tiers
+and a single plane fitted through both is a blend; every policy for which plane to hold a loaded foot to
+is a choice between wrong answers, and the vertical that `plane` falls back to happens to be the least
+wrong. A fifth policy variant was not run; neither was the `turns` fall_anatomy read, which could not
+change the decision.
+
+Pruned from the code, the schema, the G1 file and `config/tuning/` (one commit, behaviour of the shipped
+config unchanged - every removed key was at its off value): the run 28 probe (`probeWindow` /
+`probeDescent`), the run 30 B total vertical force floor (`constraints.totalVerticalForce`), the run 32
+stance-normal modes (`groundHeight.stanceNormalMode`) and the run 33 plane hold (`slopeHoldSeconds`),
+with their candidate files `humanT28`, `humanT30b/c`, `humanT32a/b/c`, `humanT33a` and the contract
+tests that pinned them. Kept: the run 31 double-support vertical-velocity cost (weight 0; `humanT31f`
+is the open candidate) and everything shipped.
+
+The assessment of the whole simulation body of work - what is shipped, the scorecard by terrain, what
+was tried, what the data established, what blind sensing cannot do and what that asks of perception -
+is `docs/results/simulation_assessment.md`.

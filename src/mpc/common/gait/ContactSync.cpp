@@ -47,20 +47,14 @@ void validateContactSyncSettings(const ContactSyncSettings& s) {
     throw std::invalid_argument(
         "[ContactSync] earlyWindow, lateWindow, heightThreshold and minPhaseDuration must be >= 0 and holdStep > 0");
   }
-  if (s.earlyWindow == 0.0 && s.lateWindow == 0.0 && s.probeWindow == 0.0) {
+  if (s.earlyWindow == 0.0 && s.lateWindow == 0.0) {
     throw std::invalid_argument("[ContactSync] enabled with every window 0: nothing to do; disable it instead");
   }
-  if (!(s.descentVelocity >= 0.0) || !(s.blockedHeight >= 0.0) || !(s.probeWindow >= 0.0) || !(s.probeDescent >= 0.0)) {
-    throw std::invalid_argument("[ContactSync] descentVelocity, blockedHeight, probeWindow and probeDescent must be >= 0");
+  if (!(s.descentVelocity >= 0.0) || !(s.blockedHeight >= 0.0)) {
+    throw std::invalid_argument("[ContactSync] descentVelocity and blockedHeight must be >= 0");
   }
   if (s.blockedHeight > 0.0 && s.descentVelocity <= 0.0) {
     throw std::invalid_argument("[ContactSync] blockedHeight needs descentVelocity > 0 to tell a stopped sole from a descending one");
-  }
-  if (s.probeWindow > 0.0 && s.descentVelocity <= 0.0) {
-    throw std::invalid_argument("[ContactSync] probeWindow needs descentVelocity > 0: it holds a sole that still descends");
-  }
-  if (s.probeDescent > 0.0 && s.probeWindow <= 0.0) {
-    throw std::invalid_argument("[ContactSync] probeDescent lowers a probed foot's target: it needs probeWindow > 0");
   }
 }
 
@@ -134,28 +128,13 @@ ContactSyncResult synchroniseTouchdowns(const ContactSyncSettings& settings, sca
       if (newTime >= events[k]) {
         continue;
       }
-      if (hold[foot].probing) {
-        // The probe slid the rest of the schedule with the pushed touchdown; the push it did not use
-        // slides back, so the stride after the touchdown keeps its planned phases.
-        const scalar_t unused = events[k] - newTime;
-        for (size_t i = k + 1; i < events.size(); ++i) {
-          events[i] -= unused;
-        }
-      }
       events[k] = newTime;
       hold[foot] = ContactSyncHold{};
       result.advancedFoot = static_cast<int>(foot);
       result.advancedBy = lead - (newTime - time);
     } else {
-      // Late half: the schedule has the foot down since events[k - 1] but it is still in the air. The
-      // probe is the late half for a sole that has reached the plane the plan aimed at and is still going
-      // down through it (Descending: the ground the plan assumed is not there); a sole still above the plane
-      // is merely late and is loaded as before, a stopped sole gets the late window only.
-      // A probe also needs a stride to follow: the phase after this touchdown's double support is a single
-      // support. The last touchdown before a stand is loaded where it is (ContactSync.h).
-      const bool descending = landing == ContactSyncLanding::Descending;
-      const bool strideFollows = k + 1 < modes.size() && (modes[k + 1] == ModeNumber::LF || modes[k + 1] == ModeNumber::RF);
-      const scalar_t window = std::max(settings.lateWindow, descending && strideFollows ? settings.probeWindow : 0.0);
+      // Late half: the schedule has the foot down since events[k - 1] but it is still in the air.
+      const scalar_t window = settings.lateWindow;
       if (window <= 0.0 || k == 0 || modeNumber2StanceLeg(modes[k - 1])[foot]) {
         hold[foot] = ContactSyncHold{};
         continue;
@@ -169,29 +148,17 @@ ContactSyncResult synchroniseTouchdowns(const ContactSyncSettings& settings, sca
         hold[foot] = ContactSyncHold{};
         continue;
       }
-      const bool probing = descending && window > settings.lateWindow;
+      // The late half eats the double support, down to the minimum phase.
       scalar_t newTime = std::min(time + settings.holdStep, planned + window);
-      if (!probing) {
-        // The late half eats the double support, down to the minimum phase.
-        newTime = std::min(newTime, events[k] - std::max(settings.minPhaseDuration, scalar_t(1e-3)));
-      }
+      newTime = std::min(newTime, events[k] - std::max(settings.minPhaseDuration, scalar_t(1e-3)));
       if (newTime <= events[k - 1] || newTime <= time) {
         hold[foot] = ContactSyncHold{};  // the window is used up: the plan loads the foot where it is
         continue;
       }
-      if (probing) {
-        // A probed step simply takes longer: the rest of the schedule slides with its touchdown, the
-        // double support and the other foot's swing keep their lengths.
-        const scalar_t shift = newTime - events[k - 1];
-        for (size_t i = k; i < events.size(); ++i) {
-          events[i] += shift;
-        }
-      }
       events[k - 1] = newTime;
-      hold[foot] = ContactSyncHold{planned, probing};
+      hold[foot] = ContactSyncHold{planned};
       result.heldFoot = static_cast<int>(foot);
       result.heldBy = newTime - planned;
-      result.probing = probing;
     }
   }
   return result;

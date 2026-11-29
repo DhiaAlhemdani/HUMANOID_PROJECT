@@ -255,8 +255,6 @@ scalar_t maxOffset = 0.6;
   scalar_t contactSyncAdvancedSeconds() const { return contactSyncAdvancedSeconds_.load(); }
   size_t contactSyncBlockedCount() const { return contactSyncBlocked_.load(); }
   size_t contactSyncDescendingCount() const { return contactSyncDescending_.load(); }
-  size_t contactSyncProbedCount() const { return contactSyncProbed_.load(); }  //!< solves that held a still-descending foot (the probe)
-  scalar_t contactSyncProbeDepth() const { return contactSyncProbeDepth_.load(); }  //!< [m] how far the probed foot's target is lowered now (0 = none)
 
   /**
    * Blind terrain speed cap (TerrainSpeedCap.h): the sole-height difference in double support marks
@@ -284,27 +282,6 @@ scalar_t maxOffset = 0.6;
   void setSlopeFootReference(bool enabled) { slopeFootReference_ = enabled; }
   bool slopeFootReferenceEnabled() const { return slopeFootReference_; }
 
-  /**
-   * Run 32 - the contact normal of a foot that is already on the ground. The plane the cap reads is one normal
-   * for both feet and it changes at a tier change one or two solves after the touchdown (none -> +-5 deg when
-   * the new double-support sample is taken); through getContactNormal that re-targets the orientation of a
-   * sole that is already loaded, and the stance orientation equality (gain 100) rotates it within 50 ms
-   * (31f slope_5: backward's crest stop, -1 -> +5 deg with a 387 deg/s pitch impulse; omni's fall).
-   *   Plane (default): the plane's normal for both feet, as read now (run 25 C).
-   *   Latched (32 B): a foot keeps the plane normal that stood when its contact began, for the whole contact
-   *     phase; the next landing is planned on the current plane. Flat ground is unchanged (the vertical).
-   *   Measured (32 A, rejected on flat: the levelling of a heel-struck sole is lost and the 0.8 -> 0.5 brake
-   *     fails): a foot keeps the sole normal it measures at the solve start.
-   *   Tier (32 C): Latched, and when the plane has moved by more than 1 deg since the latch the foot adopts the
-   *     new plane iff its measured sole is within 2 deg of it (the ground already put the foot there - no
-   *     re-targeting error), else keeps the latched normal (it is on the old tier). The measured sole is only
-   *     ever the arbiter between two plane normals, never the target, so flat ground is unchanged.
-   *     (Latched alone held a 10 deg ramp's first foot level for a whole stance: slope_10 falls.)
-   * Solver thread only.
-   */
-  enum class StanceNormalMode { Plane, Latched, Measured, Tier };
-  void setStanceNormalMode(StanceNormalMode mode) { stanceNormalMode_ = mode; }
-  StanceNormalMode stanceNormalMode() const { return stanceNormalMode_; }
   //! [m] the plane height the last solve planned for the next touchdown (diagnostics; NaN while flat).
   scalar_t slopeNextTouchDownHeight() const { return slopeNextTouchDownHeight_.load(); }
 
@@ -456,11 +433,6 @@ scalar_t maxOffset = 0.6;
     if (isTerrainWalkActive()) {
       return terrainFootholdPlannerPtr_->getContactNormal(foot, time);
     }
-    // Run 32: a foot on the ground keeps the normal it has (latched plane or measured sole, updateStanceNormals)
-    // for the rest of that contact phase; -inf while the foot is not in contact or the mode is Plane.
-    if (stanceNormalMode_ != StanceNormalMode::Plane && foot < N_CONTACTS && time < stanceNormalUntil_[foot].load()) {
-      return vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
-    }
     // The incline the blind cap reads, when the foot references follow it (zero gradient otherwise).
     const scalar_t gx = slopeGradientX_.load();
     const scalar_t gy = slopeGradientY_.load();
@@ -556,18 +528,9 @@ scalar_t maxOffset = 0.6;
   std::atomic<scalar_t> contactSyncAdvancedSeconds_{0.0};
   std::atomic<size_t> contactSyncBlocked_{0};     //!< landings accepted by the blockedHeight rule
   std::atomic<size_t> contactSyncDescending_{0};  //!< near-plane soles rejected by the descentVelocity rule
-  std::atomic<size_t> contactSyncProbed_{0};      //!< solves whose hold was the probe's
-  std::atomic<scalar_t> contactSyncProbeDepth_{0.0};
-  /// Probe (ContactSync.h): per foot, how far below its planned touchdown height the held foot's target is
-  /// taken this solve (probeDescent x the hold so far; 0 when the foot is not held). Solver thread only.
-  feet_array_t<scalar_t> probeOffset_{0.0, 0.0};
-  /// Lowers the probed feet's touchdown targets for their current swing in a per-foot height sequence.
-  void applyProbeOffsets(scalar_t initTime, const ModeSchedule& modeSchedule, feet_array_t<scalar_array_t>& touchDownHeights) const;
 
   /// Terrain speed cap: solver thread only (modifyReferences); the atomics are its published state.
   void updateTerrainSpeedCap(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
-  /// Run 32: per-foot contact normals for the feet in contact at the solve start (see setStanceNormalMode).
-  void updateStanceNormals(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
   /// Swing planner update with per-foot heights on the incline the cap reads (solver thread only).
   void updateSwingOnSlope(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule,
                           const scalar_array_t& swingHeights);
@@ -582,15 +545,6 @@ scalar_t maxOffset = 0.6;
   std::atomic<scalar_t> slopeGradientX_{0.0};  //!< the plane's gradient, world xy (TerrainSpeedCap::gradient()); zero = flat references
   std::atomic<scalar_t> slopeGradientY_{0.0};
   std::atomic<scalar_t> slopeNextTouchDownHeight_{std::numeric_limits<scalar_t>::quiet_NaN()};
-
-  /// Run 32: the held contact normal of each foot in contact at the solve start and the end of that contact phase
-  /// (-inf = not in contact / mode Plane); written in modifyReferences, read by getContactNormal.
-  StanceNormalMode stanceNormalMode_ = StanceNormalMode::Plane;
-  feet_array_t<bool> stanceNormalHeld_{};  //!< Latched: the foot was in contact at the previous solve (its normal stands)
-  feet_array_t<std::atomic<scalar_t>> stanceNormalX_{};
-  feet_array_t<std::atomic<scalar_t>> stanceNormalY_{};
-  feet_array_t<std::atomic<scalar_t>> stanceNormalZ_{};
-  feet_array_t<std::atomic<scalar_t>> stanceNormalUntil_{};
 
   std::shared_ptr<GaitSchedule> gaitSchedulePtr_;
   std::shared_ptr<SwingTrajectoryPlanner> swingTrajectoryPtr_;
