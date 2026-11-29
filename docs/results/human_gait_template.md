@@ -2737,3 +2737,39 @@ Decision: mechanism confirmed, flat metrics neutral, tail 0 / 3 vs 2 / 4 - ship 
 slope suites (slope_5 and slope_10, the shipped recipe vs humanT30b) show no new fall and the guards hold;
 the ramp is where a floor that is too high could fight the plan (Σ on a slope carries a tangential
 component and the switch happens at a different height).
+
+**Slope suites (user, 2026-11-28) - the floor fails on the ramps; `activate: true` is NOT shipped.**
+slope_10, humanT30b vs humanT29eS10 (0 falls): speeds and backward survive and match the baseline
+segment for segment (speeds 0.8 → 0.5 ramp jerk 29.6 → 31.3, tau_rate 168 → 178; lateral survives
+too); **turns FELL at 23.0 s** (`hold vx 0.4 w 0.5`, slope +0.011, cap 100 % @ 0.16 - the ramp toe,
+turning while entering, 0 searches), **stops FELL at 8.8 s** (first `ramp → 0`, slope 0.000, cap
+100 % @ 0.10, terrain steps 4, searches 2 longest 62 ms - the toe again; the preceding `hold 0.5`
+already shows roll p-p 11°, pitch p-p 9.9°), **omni FELL at 8.6 s** (`ramp → vx 0.3 w 0.4`, slope
++0.017, cap 85 % @ 0.13 - the toe, turning). slope_5, humanT30b vs humanT29eS5 (fresh, 0 falls):
+five scripts survive and match (turns `hold 0.4 w +0.5` 35.0 → 48.5 jerk is the one worse steady
+segment); **omni FELL at 24.6 s** in `ramp → vx 0.2 vy 0.1`, slope −0.061, cap 100 % @ 0.25 - the
+crest / down-slope, where the baseline itself had its worst moment one segment earlier (`hold 0.6`
+pitch p-p 26.7°, jerk 70.5). Four falls in twelve ramp scripts where the shipped recipe has none; the
+flat metrics said "neutral" because the plan never dips on the flat except at the bad touchdowns.
+
+Where they happen is the reading: every one is at a terrain kink - the toe going up (three) or the
+crest going down (one) - the places where a foot lands early or late on ground the plan did not
+model, where the touchdown search runs and the terrain estimator flips tiers (cap 0.10–0.25 in the
+fall segments). There the plan's Σfz dip in the first 60 ms of double support is not a fault: the body
+is riding up a step it did not expect (early touchdown - the rear foot unloads early) or down onto a
+lower sole (late touchdown - the weight cannot be carried until the sole is there). The floor forbids
+exactly that: with Σ ≥ 245 N forced while one foot is still searching or has just landed high, the
+rear foot carries the whole floor, and on a slope that rear foot is the lower / upper one - the moment
+is what the run 30 B flat anatomy showed in miniature (the rear foot reloaded 221 → 148 → 358 N). A
+floor on the plan's stance set is only right when the plan's stance set is right; on the flat it almost
+always is, at a kink it is not.
+
+Options, in order: (a) read the four falls (`ds_load_tail.py` on the eight slope cases - does the T30b
+tail sit on 245 at the kinks where the baseline's dips legitimately? - and `fall_anatomy.py` on each
+fall, `switch_load.py` at the last touchdown before it); (b) if (a) confirms, a run 30 D variant that
+releases the floor where the plan's stance set is uncertain: off while any foot's terrain plane differs
+from the other's by more than the flat gradient (the estimator already knows - `terrain steps`), or
+while the whole-body search is active (needs a flag through the observation), or simply
+`minTotalLoadRatio` lowered to 0.6 (196 N, below every slope dip but still above the 170–174 N of the
+flat falls); (c) keep the floor flat-only and move on to the first-step / equal-split threads. Until
+(b) is run and passes both ramps, the G1 config keeps `activate: false`.
