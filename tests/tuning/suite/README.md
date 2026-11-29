@@ -19,6 +19,7 @@ the test, not controlled.
 | height_back | the `height` script at -0.5 m/s (slider moves while walking backward) | 32 s |
 | crouch | a 10 cm crouch on command while walking: 0.3 m/s and 0.5 m/s, height 0.72 -> 0.62 -> 0.72 at each (the crouch-gait target; z_m says how much of it the walk delivers) | 40 s |
 | backward | the speeds ladder in reverse: -0.2 -> -0.5 -> -0.8 -> -0.5 -> -0.2 -> 0 m/s (the human-gait arm / waist templates run in reverse, see Run 19) | 40 s |
+| handover | opt-in (`SCRIPTS=handover`), flat: the touchdowns where the plan's double-support load dips (run 30 B, `ds_load_tail.py`) concentrated in one run - a 0 → 0.5 start, three 0.4 → 0.8 → 0.4 cycles (the 0.8 → 0.4 decel is where the baseline near-fell / humanT27Fb fell), a stop, then two more 0 → 0.5 start / stop cycles; 3 s holds. 12 transitions in 54 s; score with `ds_load_tail.py <case>` (phases < 245 N, lowest first-60 ms Σfz) next to the suite metrics | 54 s |
 | slope_about_face | for `TERRAIN=slope_10`: 0.4 m/s forward onto the ramp (the cap holds it to ~0.2 there), stop, turn in place by ~180 deg, stand 6 s facing downhill, then 0.2 m/s forward (downhill) and stop. Separates "standing on the incline facing downhill" from "the backward gait left it in a bad state" (Run 25 C'') | 48 s |
 | slope_back_slow | for `TERRAIN=slope_10`: -0.2 m/s backward for 20 s (onto the mirrored ramp at -x, ~2.5 m up it) and stop. The slow backward climb and the stop without the faster rungs before them (Run 25 C'') | 27 s |
 

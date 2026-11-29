@@ -2837,3 +2837,38 @@ recipe falls on slope_10 `stops` (standing drift at the toe after the first stop
 (toe, turning, 9.4 s), and is 1 / 2 at the slope_5 crest in `omni` - three ramp-kink events that are the
 next thread; (3) first steps from standing are a thread of their own (baseline omni 20.47 s +15°,
 T30b_2 omni 20.97 s +32°, baseline slope_10 turns run 2 `ramp → 0.4` 18° p-p).
+
+## Run 31 - the handover (thread 1 of the post-run-30 plan)
+
+**The target.** Run 30 B established the event: in the first 60 ms of double support the plan's Σfz
+drops to 170–225 N (a_z ≈ −0.3..−0.5 g planned) at every flat fall or > 12° stumble that is not a first
+step, and never below 245 N at a quiet touchdown. Σfz is pinned by the RNEA base rows, so the dip *is*
+a planned downward acceleration of the body - the plan chooses to let the body drop while the weight
+changes feet. Run 30 A's anatomy said why: the bad touchdown finds the body 1–2 cm *above* its
+heel-strike height reference and not descending, and the plan buys the 2 cm with the support it is
+handing over. Lowering the height weight (30 A) removed that dip and created others on acceleration
+(the body below its reference, the plan not lifting it); a floor on the sum (30 B) removed it on the
+flat and broke the ramp kinks. The handover rule we want - *do not dive for the height reference
+while the weight is changing feet* - has to act on the dive, not on the height error or the sum.
+
+**Instrument.** `tests/tuning/suite/handover.json` (opt-in, `SCRIPTS=handover`): the touchdowns where
+the dip occurs, concentrated - a 0 → 0.5 start, three 0.4 → 0.8 → 0.4 cycles, then three stop / start
+cycles; 12 transitions in 54 s, where the six-script suite offered the 0.8 → 0.5 decel once per run.
+Scored by the suite metrics plus `ds_load_tail.py` (phases < 245 N, lowest first-60 ms Σfz, run-wide
+p1). Two baseline runs first, to know the script's own event rate.
+
+**31 A - vz damping** (`humanT31a` 5 → 30, `humanT31b` 5 → 100): the base vertical-velocity weight is
+the one base-velocity weight sitting at 5 where vx / vy / rates sit at 100 / 50 / 30; a 2 cm height
+error at weight 50 costs 0.02 and the −0.3 m/s dive that pays it costs 0.45 at vz weight 5 - the plan
+is told the dive is nearly free. At 30 / 100 the dive costs 2.7 / 9 and the plan should pay the 2 cm
+slower, across the whole double support, with the landing foot carrying its share by then. Expected
+cost: a slower height response everywhere (ramps: the base must still follow the terrain plane - the
+reference moves with the legs, so the damping acts on the error rate, not the slope); the guard is
+the slope_5 suite once the flat says yes.
+
+**31 B (code, if A is inconclusive) - reference re-anchoring**: at every touchdown the height
+reference restarts from the measured height and glides to the template's over the double support,
+so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
+the plan's landing-foot load share conditioned on the whole-body layer's contact detection, the rule
+"the rear foot stays loaded until the landing foot is measurably carrying weight" taken literally;
+needs a contact flag through the observation. The order is by cost; A is a yaml.
