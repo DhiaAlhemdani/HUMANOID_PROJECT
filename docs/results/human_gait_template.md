@@ -2862,11 +2862,56 @@ the one base-velocity weight sitting at 5 where vx / vy / rates sit at 100 / 50 
 error at weight 50 costs 0.02 and the −0.3 m/s dive that pays it costs 0.45 at vz weight 5 - the plan
 is told the dive is nearly free. At 30 / 100 the dive costs 2.7 / 9 and the plan should pay the 2 cm
 slower, across the whole double support, with the landing foot carrying its share by then. Expected
-cost: a slower height response everywhere (ramps: the base must still follow the terrain plane - the
-reference moves with the legs, so the damping acts on the error rate, not the slope); the guard is
-the slope_5 suite once the flat says yes.
+cost: a slower height response everywhere; the guard is the slope_5 suite once the flat says yes.
+(Written before the result; the ramp remark that stood here was wrong - see the 31 A result below:
+the velocity reference is vz = 0, so a vz weight does bias the slope descent.)
 
-**31 B (code, if A is inconclusive) - reference re-anchoring**: at every touchdown the height
+**31 A result (handover script, one run each; baselines `humanT29eH`, `humanT29eH_2`).** The script
+produces the event: baseline run 1 had it once in 65 double supports (45.58 s, plan Σ 175 N with the
+landing foot at 104 N and the rear at 70 N, +4.5° pitch over the next 100 ms); run 2 none (lowest
+266 N). So the event rate is about one per two runs - enough to see a mechanism, not enough to count.
+
+| run | phases | < 245 N | < 300 N | median | lowest (landing / rear fz) | p1 all DS | contact_sync advanced | knee_ms ° | hip_rom ° | z_m 0.5 | steady jerk | trans jerk max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| humanT29eH | 65 | 1 | 9 | 315 | 175 (104 / 70) | 285 | 56 | 35.3 | 52.6 | 0.739 | 40.4 | 74.0 |
+| humanT29eH_2 | 63 | 0 | 11 | 316 | 266 (90 / 176) | 294 | 55 | 35.3 | 52.7 | 0.739 | 37.8 | 64.9 |
+| humanT31a (vz 30) | 63 | 0 | 8 | 319 | 258 (150 / 108) | 286 | 39 | 44.1 | 56.0 | 0.734 | 31.7 | 57.2 |
+| humanT31b (vz 100) | 62 | 1 | 35 | 296 | 238 (142 / 97) | 279 | 30 | 45.8 | 57.4 | 0.734 | 29.6 | 52.7 |
+
+Three things the table says. (1) The dive is cost-driven: with the vz weight up, the five lowest
+double supports of each candidate all have the *landing* foot carrying 134-165 N at the minimum
+(baseline: 90-117 N, or both feet unloaded at the event), the pitch response is within ±1°, and the
+touchdowns come back onto the schedule - `contact_sync advanced` 56 → 39 → 30 per run, the double
+supports a uniform 248 ms where the baseline's were 124-232 ms. The body dropping early is what
+brings the foot down early; the early foot is what starts the handover before the body is ready.
+(2) Weight 100 is too much: it pulls the whole double-support Σ distribution down (35 of 62 phases
+under 300 N, median 296) - the body no longer decelerates its descent in DS at all, it just never
+descends. (3) The cost is paid in the single support: `knee_ms` 35 → 44 / 46°, `hip_rom` +3.5 / +5°,
+`z_m` −5 mm at 0.5 m/s. A global vz weight damps the vault - the body's rise over the stance leg and
+its descent into the next double support, which is the human part of the stride - and the gait
+becomes a flat-pelvis crouch. The template says humans walk at knee_ms 5-10°; 35 → 44 is the wrong
+direction, and the suite's jerk wins (−20 %) are the same flattening. Not shippable as a yaml, but
+the mechanism is confirmed and the lever is right in kind: the dive, not the height error or the sum.
+A second thing the yaml route cannot fix: the base velocity reference is vz = 0 always
+(`WbIdMpcTargetTrajectoriesCalculator::commandedVelocityToTargetTrajectories`), so on a ramp a vz
+weight fights the slope descent (vx tan θ ≈ 0.09 m/s on 10° at 0.5 m/s) all the time, not only the
+error rate - the docs line above about the terrain plane was wrong.
+
+**31 C/D/E - double-support-only damping (code).** `WbIdDoubleSupportVerticalVelocityCost`
+(`src/mpc/wb_id/cost/`, state cost, `tests/wb_id_double_support_vertical_velocity_test.cpp`):
+0.5 w (vz − vz_ref)² on the nodes whose planned mode has both feet down, vz_ref from the target
+trajectories (0 today), optional touchdown window with the load-share cost's (1 − τ/window)² shape.
+Single support keeps the shipped weight 5, so the vault is free; the plan arrives at the switch with
+its descent braked by the rear foot because the DS nodes ahead in the horizon price the velocity.
+Keys `ocs2.costs.doubleSupportVerticalVelocityWeight` / `...Window`, shipped 0.0 (not registered; the
+G1 yaml and the tuning recipes carry the keys at 0 so `make_config` can set them). `humanT31c` w 30
+whole DS, `humanT31d` w 100 whole DS, `humanT31e` w 100 in the first 0.12 s after each planned
+touchdown. Read: the handover script's `ds_load_tail` tail (lowest phase ≥ 258 with the landing foot
+loaded, p1 ≥ 285, median ≥ 310) *and* `knee_ms` within 2° of 35 and `z_m` within 2 mm - the proof
+that the damping stays out of the single support. Slope duty: the ramp bias is w (vx tan θ)² per DS
+node only (0.23 at w 30), the slope_5 suite is the guard once the flat says yes.
+
+**31 B (code, if C-E are inconclusive) - reference re-anchoring**: at every touchdown the height
 reference restarts from the measured height and glides to the template's over the double support,
 so a 2 cm surprise at the switch is zero error, not a dive. **31 C (code) - measured-contact gating**:
 the plan's landing-foot load share conditioned on the whole-body layer's contact detection, the rule

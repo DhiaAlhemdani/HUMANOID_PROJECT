@@ -516,6 +516,9 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
         contactLoadShareWeight: 0.1
         contactLoadShareLiftOffWindow: 0.06
         contactLoadShareTouchDownWindow: 0.0
+        # Run 31: double-support damping of the base vertical velocity (0 = off); see parameters.yaml.
+        doubleSupportVerticalVelocityWeight: 0.0
+        doubleSupportVerticalVelocityWindow: 0.0
         # Wrench-as-state layout: share of the rate weight charged at the anchored first node (see parameters.yaml).
         wrenchRateFirstNodeScale: 1.0
 

@@ -23,6 +23,7 @@
 #include "legged_robot_mpc_controller/mpc/wb_id/model/WbIdPinocchioMapping.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdJointTorqueLimitConstraint.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdContactLoadShareCost.h"
+#include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdDoubleSupportVerticalVelocityCost.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdWrenchRateCost.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/cost/WbIdWrenchStateSwingCost.h"
 #include "legged_robot_mpc_controller/mpc/wb_id/constraint/WbIdJointVelocityLimitConstraint.h"
@@ -153,6 +154,21 @@ void WbIdMpcInterface::setupOptimalControlProblem() {
                                                           config_.contactLoadShareWeight, config_.contactLoadShareLiftOffWindow,
                                                           config_.contactLoadShareTouchDownWindow, *referenceManagerPtr_,
                                                           *mpcRobotModelADPtr_, modelSettings_));
+  }
+
+  // Run 31 (the handover): damp the base vertical velocity on the double-support nodes only, so the plan
+  // cannot buy a height error with the support it is handing over while the single-support vault stays free.
+  if (config_.doubleSupportVerticalVelocityWeight > 0.0) {
+    const SwitchedModelReferenceManager* referenceManager = referenceManagerPtr_.get();
+    auto contactFlags = [referenceManager](scalar_t time) { return referenceManager->getContactFlags(time); };
+    auto eventTimes = [referenceManager]() { return referenceManager->getModeSchedule().eventTimes; };
+    const size_t vzIndex = mpcRobotModelPtr_->getGenCoordinatesDim() + 2;
+    std::cerr << "[WbIdMpcInterface] double-support vertical-velocity damping, weight " << config_.doubleSupportVerticalVelocityWeight
+              << ", window " << config_.doubleSupportVerticalVelocityWindow << " s (0 = whole DS)" << std::endl;
+    problemPtr_->stateCostPtr->add("doubleSupportVerticalVelocityCost",
+                                   std::make_unique<WbIdDoubleSupportVerticalVelocityCost>(
+                                       std::move(contactFlags), std::move(eventTimes), mpcRobotModelPtr_->getStateDim(), vzIndex,
+                                       config_.doubleSupportVerticalVelocityWeight, config_.doubleSupportVerticalVelocityWindow));
   }
 
   const WbIdPinocchioMappingCppAd pinocchioMappingCppAd(mpcRobotModelPtr_->getGenCoordinatesDim(), mpcRobotModelPtr_->getInputDim(),
