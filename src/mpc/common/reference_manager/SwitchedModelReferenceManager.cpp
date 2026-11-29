@@ -1023,37 +1023,57 @@ void SwitchedModelReferenceManager::updateTerrainSpeedCap(scalar_t initTime, con
 void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const vector_t& initState,
                                                         const ModeSchedule& modeSchedule) {
   constexpr scalar_t kNone = -std::numeric_limits<scalar_t>::infinity();
-  if (!stanceNormalMeasured_) {
+  if (stanceNormalMode_ == StanceNormalMode::Plane) {
     for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
       stanceNormalUntil_[foot].store(kNone);
+      stanceNormalHeld_[foot] = false;
     }
     return;
   }
   const contact_flag_t contacts = modeNumber2StanceLeg(modeSchedule.modeAtTime(initTime));
-  const auto& model = pinocchioInterface_.getModel();
-  auto& data = pinocchioInterface_.getData();
-  const vector_t q = mpcRobotModelPtr_->getGeneralizedCoordinates(initState);
-  pinocchio::forwardKinematics(model, data, q);
-  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
   const auto& eventTimes = modeSchedule.eventTimes;
   const auto& modes = modeSchedule.modeSequence;
   const bool wellFormed = eventTimes.size() + 1 == modes.size();
   const size_t current = static_cast<size_t>(std::upper_bound(eventTimes.begin(), eventTimes.end(), initTime) - eventTimes.begin());
+  // The plane's normal as read this solve (updateTerrainSpeedCap ran before this): what a landing is planned on.
+  const scalar_t gx = slopeGradientX_.load();
+  const scalar_t gy = slopeGradientY_.load();
+  const vector3_t planeNormal = (gx != 0.0 || gy != 0.0) ? vector3_t(-gx, -gy, 1.0).normalized() : vector3_t(0.0, 0.0, 1.0);
+  const bool measured = stanceNormalMode_ == StanceNormalMode::Measured;
+  if (measured) {
+    const auto& model = pinocchioInterface_.getModel();
+    auto& data = pinocchioInterface_.getData();
+    pinocchio::forwardKinematics(model, data, mpcRobotModelPtr_->getGeneralizedCoordinates(initState));
+  }
+  const auto& contactNames = mpcRobotModelPtr_->modelSettings.contactNames;
   for (size_t foot = 0; foot < N_CONTACTS; ++foot) {
     if (!contacts[foot]) {
       stanceNormalUntil_[foot].store(kNone);
+      stanceNormalHeld_[foot] = false;
       continue;
     }
-    // The contact frame's z axis is what the stance orientation equality compares with the normal
-    // (rotationMatrixDistanceToPlane), so this normal makes that tilt zero at the solve start by construction.
-    const auto frameId = model.getFrameId(contactNames[foot]);
-    vector3_t normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
-    // A sole more than 60 deg from level is not standing on anything the constraint should hold: plane normal.
-    if (!normal.allFinite() || normal(2) < 0.5) {
-      stanceNormalUntil_[foot].store(kNone);
-      continue;
+    vector3_t normal;
+    if (measured) {
+      // The contact frame's z axis is what the stance orientation equality compares with the normal
+      // (rotationMatrixDistanceToPlane), so this normal makes that tilt zero at the solve start by construction.
+      const auto& model = pinocchioInterface_.getModel();
+      auto& data = pinocchioInterface_.getData();
+      const auto frameId = model.getFrameId(contactNames[foot]);
+      normal = pinocchio::updateFramePlacement(model, data, frameId).rotation().col(2);
+      // A sole more than 60 deg from level is not standing on anything the constraint should hold: plane normal.
+      if (!normal.allFinite() || normal(2) < 0.5) {
+        stanceNormalUntil_[foot].store(kNone);
+        stanceNormalHeld_[foot] = false;
+        continue;
+      }
+      normal.normalize();
+    } else if (stanceNormalHeld_[foot]) {
+      // Latched: the normal that stood when this contact began stays; only the phase end is refreshed.
+      normal = vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
+    } else {
+      // Latched, first solve of this contact (or of the controller): the plane as read now.
+      normal = planeNormal;
     }
-    normal.normalize();
     // Until the end of the contact phase that contains the solve start; the next phase (after a swing) is a new
     // landing, planned on the plane.
     scalar_t until = std::numeric_limits<scalar_t>::infinity();
@@ -1069,6 +1089,7 @@ void SwitchedModelReferenceManager::updateStanceNormals(scalar_t initTime, const
     stanceNormalY_[foot].store(normal(1));
     stanceNormalZ_[foot].store(normal(2));
     stanceNormalUntil_[foot].store(until);
+    stanceNormalHeld_[foot] = true;
   }
 }
 

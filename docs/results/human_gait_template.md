@@ -3182,3 +3182,50 @@ the reference manager changed), then `TERRAIN=slope_5 SKIP_BUILD=1 tests/tuning/
 config/tuning/humanT32a.yaml humanT29eS5`, then slope_10 vs `humanT29eS10`. Reads: `fall_anatomy` 3b on
 `humanT32a_S5__backward --segment 'ramp -> vx +0.0 vy +0.0 w +0.0'` and on `humanT32a_S5__omni` (whole
 crest crossing), `ds_load_tail` on the six flat dirs.
+
+### Run 32 A′ - humanT32a measured: flat *fails* (speeds, the 0.8 → 0.5 brake), slope_5 no gain; the key becomes a mode
+
+**Flat `humanT32a_1` vs `humanT29eF`: guards-fail, 1 fall.** `speeds` fell at 23.2 s in the second
+`ramp -> vx +0.5` (the brake from 0.8: segment jerk 248, acc_hf 4.05, v_err 0.64, trunk tilt 0.80 at the
+bring-up fault, equality SSE max 162, and `terrain steps 1 cap 7 %@0.32` - the plane fitter found a 0.3
+incline on flat ground). The other five cases: 0 falls, steady jerk 31.4 vs 29.8, hl_leg 11.6 vs 11.4,
+knee_ms 32.8 vs 32.6, z_m within noise; arm_acc 1.543 (guard 1.505), solve_hz 33.0 (guard 36.7, utilisation
+240-300 %). **slope_5 `humanT32a_S5` vs `humanT29eS5`: 0 falls, "no gain".** Steady jerk 23.6 vs 24.7, trans
+max 48.4 vs 47.9; omni's crest step survived (`hold vx +0.6` pitch_pp 27.6°, jerk 74.7 ≈ baseline 70.5);
+backward's crest stop pitch_pp 6.05° (17.4° on 31f) but the segment still carries trans jerk 44.4 /
+tau_rate 257 / ang_jrk 13 against the baseline's 22.6, with 2 terrain steps and cap 99 %@0.24.
+
+**3b after the hold (backward crest stop):** R 52.65 plane +2.2° (cap 0.50) | sole −0.4 / −1.3 / +0.5 /
+**+5.0**, stance +5.0; L 53.37 plane none | +0.9 / +1.5 / +2.4 / +5.0; R 54.09 plane +4.9° | +2.3 / +3.9 /
++5.0 / +5.0. omni 32.70-35.59 (flat approach) all soles ≈ −1°, plane none → −0.7° (the crest crossing
+≥ 36 s was not in the pasted window). So the loaded sole on the flat tier *still* goes to +5° by +100 ms
+with the measured hold on. That is what the mode does by construction: the hold is re-read every solve from
+the sole the foot *has*, so once the orientation equality (or the ground) has rotated the sole a degree,
+the next solve holds the rotated sole - the hold tracks, it does not anchor. On the ramp step it is also
+what levels a heel-struck sole that is lost: on flat ground the plane normal is the vertical and the
+equality pulls a sole that lands 2° tilted flat; measured holds the 2°. That is the brake fall: 0.8 → 0.5
+is the hardest heel strike in the suite, the sole was held on its heel edge, the CoP had nowhere to go.
+
+**Decision: 32 A (measured) is rejected; the key is replaced by a mode.** `reference.groundHeight.
+stanceNormalMode: plane | latched | measured` (string, validated in the builder; default and shipped
+`plane` = the run 25 C behaviour; `measured` kept for the record under `humanT32a`). **32 B = `latched`:
+a foot keeps the *plane* normal that stood when its contact began, for the whole contact phase**
+(`stanceNormalHeld_[foot]` remembers that the foot was in contact at the previous solve; out of contact it
+forgets; the next landing is planned on the plane as read then). Flat ground is bit-identical to `plane`
+(the latched normal is the vertical), so the levelling of a heel-struck sole is kept; on the ramp a sole
+that landed under `none` stays under the vertical when the plane flips to +5° one or two solves later -
+the re-targeting that made the 387°/s impulse cannot happen - and the foot that lands on the +5° plane is
+held to +5°. The cost: a foot that latched a half-converged plane (R 52.65 latched +2.2°, the fit reached
++4.9° one step later) is held to that for its stance; the equality then disagrees with the ground by ~3°
+for that step, which `plane` would have corrected (and which `plane` turns into the kink). The cap and the
+landing orientation are untouched. Candidate `config/tuning/humanT32b.yaml` = humanT29 + `latched`;
+`StanceNormalModeContractTest` replaces the 32 A test (schema default and one_of, both candidates equal
+the shipped recipe up to the key, builder validation, interface mapping, the update after contactSync and
+the cap, latch / forget / measured / until-end-of-phase in `updateStanceNormals`).
+
+Runs: flat `tests/tuning/run_suite.sh humanT32b_1 config/tuning/humanT32b.yaml humanT29eF` (full build),
+then `TERRAIN=slope_5 SKIP_BUILD=1 tests/tuning/run_suite.sh humanT32b_S5 config/tuning/humanT32b.yaml
+humanT29eS5`, then slope_10 vs `humanT29eS10`. Reads: `fall_anatomy` 3b on `humanT32b_S5__backward
+--segment 'ramp -> vx +0.0 vy +0.0 w +0.0'` (expect R 52.65's stance sole to stay ≈ −1°) and on
+`humanT32b_S5__omni --segment 'ramp -> vx +0.6 vy +0.0 w +0.0' --before 2.0` (the crest crossing, 36-37 s).
+Still owed from 32 A: `fall_anatomy` on `humanT32a_1__speeds` (23.2 s) - useful only as a record now.

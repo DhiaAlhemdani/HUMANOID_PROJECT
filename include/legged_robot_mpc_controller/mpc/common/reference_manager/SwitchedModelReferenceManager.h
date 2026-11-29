@@ -285,19 +285,21 @@ scalar_t maxOffset = 0.6;
   bool slopeFootReferenceEnabled() const { return slopeFootReference_; }
 
   /**
-   * Run 32 A - the stance sole keeps the normal the ground gave it. The plane the cap reads is one normal for
-   * both feet and it changes at a tier change one or two solves after the touchdown (none -> +-5 deg when the
-   * new double-support sample is taken); through getContactNormal that rotates the orientation target of a
-   * sole that is already loaded, and the stance orientation equality (gain 100) puts it on its edge within
-   * 50 ms (31f slope_5: backward's crest stop, -1 -> +5 deg and a 387 deg/s pitch impulse; omni's fall). On:
-   * for a foot in contact at the solve start the contact normal over its current contact phase is its
-   * measured sole normal at the solve start (the orientation equality then holds the sole where it is and
-   * damps it; the friction cone stands on the sole the foot actually has); a future contact phase - the
-   * swing foot's landing - keeps the plane's normal, so the landing orientation is unchanged. Off: the
-   * plane's normal for both feet (the run 25 C behaviour). Solver thread only.
+   * Run 32 - the contact normal of a foot that is already on the ground. The plane the cap reads is one normal
+   * for both feet and it changes at a tier change one or two solves after the touchdown (none -> +-5 deg when
+   * the new double-support sample is taken); through getContactNormal that re-targets the orientation of a
+   * sole that is already loaded, and the stance orientation equality (gain 100) rotates it within 50 ms
+   * (31f slope_5: backward's crest stop, -1 -> +5 deg with a 387 deg/s pitch impulse; omni's fall).
+   *   Plane (default): the plane's normal for both feet, as read now (run 25 C).
+   *   Latched (32 B): a foot keeps the plane normal that stood when its contact began, for the whole contact
+   *     phase; the next landing is planned on the current plane. Flat ground is unchanged (the vertical).
+   *   Measured (32 A, rejected on flat: the levelling of a heel-struck sole is lost and the 0.8 -> 0.5 brake
+   *     fails): a foot keeps the sole normal it measures at the solve start.
+   * Solver thread only.
    */
-  void setStanceNormalMeasured(bool enabled) { stanceNormalMeasured_ = enabled; }
-  bool stanceNormalMeasured() const { return stanceNormalMeasured_; }
+  enum class StanceNormalMode { Plane, Latched, Measured };
+  void setStanceNormalMode(StanceNormalMode mode) { stanceNormalMode_ = mode; }
+  StanceNormalMode stanceNormalMode() const { return stanceNormalMode_; }
   //! [m] the plane height the last solve planned for the next touchdown (diagnostics; NaN while flat).
   scalar_t slopeNextTouchDownHeight() const { return slopeNextTouchDownHeight_.load(); }
 
@@ -449,9 +451,9 @@ scalar_t maxOffset = 0.6;
     if (isTerrainWalkActive()) {
       return terrainFootholdPlannerPtr_->getContactNormal(foot, time);
     }
-    // Run 32 A: a foot on the ground keeps the normal the ground gave its sole, for the rest of that contact
-    // phase (updateStanceNormals; -inf while the foot is not in contact or the option is off).
-    if (stanceNormalMeasured_ && foot < N_CONTACTS && time < stanceNormalUntil_[foot].load()) {
+    // Run 32: a foot on the ground keeps the normal it has (latched plane or measured sole, updateStanceNormals)
+    // for the rest of that contact phase; -inf while the foot is not in contact or the mode is Plane.
+    if (stanceNormalMode_ != StanceNormalMode::Plane && foot < N_CONTACTS && time < stanceNormalUntil_[foot].load()) {
       return vector3_t(stanceNormalX_[foot].load(), stanceNormalY_[foot].load(), stanceNormalZ_[foot].load());
     }
     // The incline the blind cap reads, when the foot references follow it (zero gradient otherwise).
@@ -559,7 +561,7 @@ scalar_t maxOffset = 0.6;
 
   /// Terrain speed cap: solver thread only (modifyReferences); the atomics are its published state.
   void updateTerrainSpeedCap(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
-  /// Run 32 A: per-foot measured sole normals for the feet in contact at the solve start (see setStanceNormalMeasured).
+  /// Run 32: per-foot contact normals for the feet in contact at the solve start (see setStanceNormalMode).
   void updateStanceNormals(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
   /// Swing planner update with per-foot heights on the incline the cap reads (solver thread only).
   void updateSwingOnSlope(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule,
@@ -576,9 +578,10 @@ scalar_t maxOffset = 0.6;
   std::atomic<scalar_t> slopeGradientY_{0.0};
   std::atomic<scalar_t> slopeNextTouchDownHeight_{std::numeric_limits<scalar_t>::quiet_NaN()};
 
-  /// Run 32 A: the measured sole normal of each foot in contact at the solve start and the end of that contact
-  /// phase (-inf = not in contact / off); written in modifyReferences, read by getContactNormal.
-  bool stanceNormalMeasured_ = false;
+  /// Run 32: the held contact normal of each foot in contact at the solve start and the end of that contact phase
+  /// (-inf = not in contact / mode Plane); written in modifyReferences, read by getContactNormal.
+  StanceNormalMode stanceNormalMode_ = StanceNormalMode::Plane;
+  feet_array_t<bool> stanceNormalHeld_{};  //!< Latched: the foot was in contact at the previous solve (its normal stands)
   feet_array_t<std::atomic<scalar_t>> stanceNormalX_{};
   feet_array_t<std::atomic<scalar_t>> stanceNormalY_{};
   feet_array_t<std::atomic<scalar_t>> stanceNormalZ_{};

@@ -562,12 +562,14 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
             the plane one stride further along, and the foot orientation terms (task-space foot cost, stance
             orientation feedback, friction cone) use the plane's normal instead of the vertical. Flat ground and
             tile fields are unchanged (no consistent slope). Needs useEstimate and terrainSpeedCap.enabled."}
-        stanceNormalMeasured: {type: bool, default_value: false, description: "Run 32 A: a foot in contact at the
-            solve start keeps, for the rest of that contact phase, the normal its sole measures at the solve start
-            as the contact normal of the stance orientation equality, the friction cone and the foot cost; the
-            swing foot's landing keeps the plane's normal (followSlope) or the vertical. Off: the plane's normal
-            (or the vertical) for the stance feet too, which re-targets a loaded sole when the plane changes at a
-            tier change and puts it on its edge."}
+        stanceNormalMode: {type: string, default_value: "plane", description: "Run 32: the contact normal of a foot
+            that is already on the ground (stance orientation equality, friction cone, foot cost). plane: the
+            incline the cap reads now, for both feet (run 25 C) - at a tier change that re-targets a loaded sole
+            one or two solves after the touchdown and puts it on its edge. latched: a foot keeps the plane normal
+            that stood when its contact began, for the whole contact phase; the next landing is planned on the
+            current plane; flat ground unchanged. measured: a foot keeps the sole normal it measures at the solve
+            start (32 A, rejected on flat: a heel-struck sole is no longer levelled).",
+            validation: {one_of<>: [["plane", "latched", "measured"]]}}
       terrainSpeedCap:
         enabled: {type: bool, default_value: false, description: "Blind terrain speed cap (TerrainSpeedCap.h): when
             both feet are in contact, a sole-height difference of at least stepKnots[i] marks the ground as uneven
