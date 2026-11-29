@@ -767,8 +767,10 @@ humanoid_whole_body_inverse_dynamics_mpc_controller:
           # "latched" (humanT32b) keeps the plane that stood at the touchdown for the stance: slope_5 crests
           # clean, but a 10 deg ramp's first foot is held level for a whole stance (slope_10 falls). "measured"
           # (humanT32a) was rejected: on flat it stops levelling a heel-struck sole and the 0.8 -> 0.5 brake
-          # fell. "tier" (candidate config/tuning/humanT32c.yaml) = latched, re-latched to a changed plane when
-          # the measured sole already agrees with it (the sole arbitrates, it is never the target).
+          # fell. "tier" (humanT32c, rejected: slope_5 omni and slope_10 turns fell where "plane" does not) =
+          # latched, re-latched to a changed plane when the measured sole already agrees with it. All three
+          # holds lose to "plane" on slope_10: a held normal is only as good as the plane at the latch, and the
+          # plane is wrong exactly at kinks and under yaw. Keep "plane"; the fitter is the thread.
           stanceNormalMode: "plane"
 
         # Blind terrain speed cap (TerrainSpeedCap.h, run 24): a sole-height difference of stepKnots[i]

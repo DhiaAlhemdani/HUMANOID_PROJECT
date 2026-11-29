@@ -3457,3 +3457,65 @@ flat, so if `humanT32c_S10` stops falls at 2.6 s again the event is systematic i
 read on its own (video); if it does not, it was a one-off. Either way it does not count against or for 32 C.
 Pass: flat plane-identical; slope_5 crests clean (3b); slope_10 turns survives, omni not earlier than 9.4 s,
 stops read against `humanT29eS10n`'s 8.6 s only if the first step is clean.
+
+### Run 32 C′ - humanT32c `tier` at the gate: flat identical, slope_5 omni falls at the descent foot, slope_10 turns falls *earlier* than 32b → REJECTED; the stance-normal family is closed
+
+**Flat `humanT32c_1` vs `humanT29eF`:** 0 falls, every segment within noise, "WINNER" on the baseline's `stops`
+outlier only (transition_jerk_max 76.7 vs 110.6) - plane-identical by construction, as 32 B was. The `stops`
+first step (45.1 vs 44.0) is clean.
+
+**slope_5 `humanT32c_S5` vs `humanT29eS5`: guards-fail, 1 fall.** `omni` **FELL 24.0 s** in `ramp -> vx +0.2
+vy +0.1` (z_m 0.721, slope −0.020, cap 59 % @ 0.36): the robot has turned on the plateau, come back down the
+ramp at 0.6 m/s (`hold 0.6` pitch_pp 25.2°, jerk 62 - the segment the baseline itself rides at 26.7° / 70.5) and
+is stepping off the ramp's foot onto the flat. The baseline and 32 B both survived that segment (38.8 / 31.5
+jerk). Everything else is noise: speeds 24.3 vs 24.7 steady, turns 24.7 vs 24.7, lateral 22.1 vs 21.8, stops
+21.3 vs 21.9 (the first `hold 0.5` 65.9 vs 51.1 is the ramp onset, 18 % capped in both), backward 27.2 vs
+27.0 with the same far-ramp overshoot as 32 B (`ramp -> 0` z 1.221 vs 1.267, 40.6 vs 22.6).
+
+**slope_10 `humanT32c_S10` vs `humanT29eS10n`: guards-fail, 3 falls.**
+
+| script | humanT32c_S10 | humanT29eS10n (recipe) | humanT32b_S10 |
+|---|---|---|---|
+| speeds | survived, 25.1 | survived, 47.6 (its own `hold 0.2` 47.1 outlier) | survived |
+| lateral | survived, 22.7 | survived | survived |
+| backward | survived, 27.8 | survived | survived |
+| **turns** | **FELL 24.1 s** - the *first* `ramp -> vx +0.4 w 0` after `hold 0.4 / w +0.5`; roll_pp 143.8°, cap 100 % @ 0.12, 6 terrain steps, longest search 82 ms | survived both (52.2 / 51.0 jerk, 100 % @ 0.20) | FELL 36.5 s, the *second* |
+| stops | FELL 8.8 s, `ramp -> 0` | FELL 8.6 s, same segment | FELL 2.6 s (first step, flat) |
+| omni | FELL 9.1 s, `hold 0.3 / w +0.4` | FELL 9.4 s, same segment | FELL 8.9 s, same |
+
+stops and omni are the recipe's own falls to the tenth of a second - a wash. The 32 B `stops` 2.6 s first-step
+event **did not recur** (first step clean at 40.7 / 64.1 vs 58.1 / 61.6): a one-off, closed. `turns` is a new
+fall, and it comes *earlier* than under `latched`: the first turn-on-the-ramp segment, where 32 B still had
+pitch_pp 29.7° / jerk 111 and survived. Verdict: **humanT32c REJECTED.** Against the amended gate it fails on
+both counts that mattered (slope_5 crests clean; slope_10 turns survives).
+
+**Reading, with the 32 B⁗ turns anatomy in hand.** Under yaw on the ramp the fitter read `none` for three
+touchdowns with both soles at 10°; `tier` latches the vertical there exactly as `latched` does, and its
+escape - adopt the plane once it comes back and the sole is within 2° of it - depends on the fitter coming
+back *right*. Two feet at different heights along a heading that is swinging give a plane that is off by
+more than 2° from the sole most of the time (the 3b soles 10.0 → 9.3 → 7.8° "along the heading" are the
+yaw, the plane that finally came was +8.5° against a 10° ramp), so `tier` stays latched where `latched`
+stays latched, and where it does adopt it adopts an intermediate plane - a 1–2° re-target under load that
+`latched` never does. `plane` survives this because it never holds anything: when the fitter is blind it
+targets the vertical, when it reads +8.5° it targets that, and the loaded sole follows the ground in
+between. The slope_5 omni fall at the descent foot is the same shape in miniature (the plane walking −5° →
+none while one foot is on each tier, each partial step inside or outside the 2° band by noise).
+
+**Family verdict (32 A measured / 32 B latched / 32 C tier): closed, `plane` stays the recipe.** The one
+thing all three had in common is that the stance normal was frozen (or arbitrated) from the plane *as it
+was* at some instant, and the plane is wrong precisely at the instants that matter - the first step onto a
+tier, the fitter blind under yaw, the half-converged values in between. 32 B earned its keep at the 5° crests
+(the 387°/s re-target is real and the latch removes it), but it loses more at 10° onsets and under yaw than
+it gains at 5° crests, and no threshold on the measured sole repairs that, because the sole is the thing
+being pulled. What the holds were papering over is the fitter: (1) it drops to `none` when the feet
+disagree instead of keeping the last agreed plane (hysteresis - a stale correct plane beats a vertical); (2)
+it fits along the heading, so a yaw turns a 10° ramp into a 7.8° one; (3) it converges over one to two double
+supports, so the first foot on a tier is always planned on the old one (the landing-on-an-unconverged-plane
+kink of 32 B″). Those are the next thread - in that order, (1) first, because it is what killed `turns` under
+both holds and it costs the recipe its 1.6–1.9 cm-high landings on the 10° ramp today. `stanceNormalMode`
+stays in the schema as `plane` default with `latched` / `measured` / `tier` for the record; nothing ships.
+
+**Reads to close the family post-mortem (optional, no build):** `fall_anatomy.py tuning_results/humanT32c_S10__turns`
+(default window - does the fitter read none through the first turn, and does the sole ever come within 2°
+of what it returns?) and `fall_anatomy.py tuning_results/humanT32c_S5__omni` (the descent foot: which foot
+adopted what). Neither changes the verdict; both sharpen the fitter spec.
