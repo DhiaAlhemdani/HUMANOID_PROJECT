@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Anatomy of a fall (or of any window) from a run_case.sh data.npz: what went wrong first.
 
-usage: fall_anatomy.py <case_dir | data.npz> [--at T_SIM | --segment 'hold vx +0.0'] [--before 2.5] [--after 0.3] [--step 0.05]
+usage: fall_anatomy.py <case_dir | data.npz> [--at T_SIM | --segment 'hold vx +0.0' | --peak pitch] [--before 2.5] [--after 0.3] [--step 0.05]
                        [--model description/mujoco/robots/g1/g1_29dof.xml] [--config <controllers.yaml>]
 
 Prints, for the window before the fall (data.npz `fell`, or --at):
@@ -33,6 +33,9 @@ ap.add_argument("path")
 ap.add_argument("--at", type=float, default=None, help="centre of the window [sim s]; default: the recorded fall")
 ap.add_argument("--segment", default=None,
                 help="instead of --at: analyse the last suite.json segment whose label contains this text (e.g. 'hold vx +0.0')")
+ap.add_argument("--peak", choices=["pitch", "roll"], default=None,
+                help="instead of --at: centre on the largest TRUE |pitch| or |roll| of the run (ground truth; the estimate "
+                     "when there is none) - finds a recovered stumble without knowing its time")
 ap.add_argument("--before", type=float, default=2.5)
 ap.add_argument("--after", type=float, default=0.3)
 ap.add_argument("--step", type=float, default=0.05)
@@ -77,6 +80,19 @@ if seg is not None:
     a.before, a.after = seg["t1"] - seg["t0"] + 0.5, 0.0
 elif a.at is not None:
     T = a.at
+elif a.peak is not None:
+    gcol = 9 if a.peak == "pitch" else 8
+    if gt is not None and gt.size:
+        k = int(np.nanargmax(np.abs(gt[:, gcol])))
+        T = float(gt[k, 0])
+        print(f"-- peak TRUE |{a.peak}| {math.degrees(abs(gt[k, gcol])):.1f} deg at {T:.3f} s sim")
+    else:
+        est = tc(f"obs_base/{a.peak}")
+        if est is None:
+            sys.exit("--peak needs ground truth or the obs_base tracking signal")
+        k = int(np.nanargmax(np.abs(est)))
+        T = float(t[k])
+        print(f"-- peak estimated |{a.peak}| {math.degrees(abs(est[k])):.1f} deg at {T:.3f} s sim")
 elif fell is not None:
     # `fell` is on the probe wall clock; gt maps wall -> sim
     T = float(np.interp(fell, gt[:, 1], gt[:, 0])) if gt is not None else fell

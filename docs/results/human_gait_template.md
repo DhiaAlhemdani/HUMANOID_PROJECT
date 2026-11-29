@@ -2620,3 +2620,43 @@ case that 0.75 is not enough. Unit test `tests/wb_id_total_vertical_force_test.c
 ≈ 39.7–40.3 s, `switch_load.py` Σ plan +0..+45 ms should read ≥ 245), the acceleration ramps 30 A broke
 (steady jerk must stay ≤ 30), and the slope / height suites, where a planned descent is legitimate and a
 floor that bites would show as `v_err` or pitch on the way down.
+
+**Run 30 B result (`humanT30b`, three full suites = 18 scripts against humanT29eF): 0 falls, the target
+transition fixed, scored "no winner" on the solve-rate guard.**
+
+| | steady jerk / acc_hf / tau_rate | transition jerk_max / acc_hf_max / tau_rate_max | v_err_max | solve Hz |
+| --- | --- | --- | --- | --- |
+| humanT29eF (baseline) | 29.81 / 0.493 / 161.7 | 110.6 / 1.152 / 394.2 | 0.192 | 40.8 |
+| humanT30b_1 | 29.10 / 0.477 / 159.2 | 61.8 / 1.070 / 348.7 | 0.192 | 35.5 |
+| humanT30b_2 | 29.80 / 0.479 / 160.8 | 153.4 / 1.922 / 492.6 (one event, below) | 0.207 | 32.0 |
+| humanT30b_3 | 30.50 / 0.512 / 166.7 | 79.3 / 1.124 / 355.0 | 0.258 | 31.9 |
+
+The segment the floor was built for, speeds `ramp → vx +0.5` from 0.8 (the T27Fb fall / T29eF near-fall
+touchdowns): baseline 76.2 / 1.152 / 394 → **47.8 / 0.812 / 264, 52.6 / 0.865 / 276, 47.5 / 0.844 / 270** -
+−35 % jerk, −27 % acc_hf, −31 % torque rate, three for three, and the segment is no longer the worst of
+the script (the ramp into 0.8 is, as it should be). The stops `ramp → vx +0.5` that carried the baseline's
+110.6 reads 40.0 / 40.2 / 44.5. Steady walking is unchanged (29.1 / 29.8 / 30.5 vs 29.8; the 0.8 hold
+70.3 / 63.2 / 58.1 vs 62.7), the leg / arm template metrics identical, backward and lateral neutral.
+Together with run 30 A (2 falls in 3 with the height weight) and the T27Fb history (1 fall in 6 flat
+scripts for the search-off recipe), 18 flat scripts without a fall is the best flat record of any
+candidate so far.
+
+Two things kept it from a scored win:
+
+- *Solve rate 32–36 Hz against the baseline's 40.8 (guard ≥ 36.7).* Inside run 1 the first script ran at
+  42.6 Hz and the later ones at 36–38; runs 2–3 sat at 32–36 with utilisation 280–313 %. One extra
+  one-row soft constraint on the double-support nodes cannot cost 20 % of a solve; the trend across the
+  session says machine load. To be settled by re-running the baseline `speeds` script now (same machine
+  state) - if it reads ≈ 33 Hz the guard is the machine, if it reads 41 the constraint is doing
+  something to the SQP (more iterations on the barrier) and `mu` goes down.
+- *One start-step stumble:* humanT30b_2 `omni`, the very first segment (`ramp → vx +0.3` from standing),
+  jerk 153, TRUE pitch p-p 43°, roll p-p 14°, torque rate 493, two whole-body searches (35 ticks, longest
+  26 ms) - recovered, the rest of the script normal. The same segment reads 29.5 / 28.3 in runs 1 / 3 and
+  64.5 in the baseline, so the start step is noisy on its own; whether the floor had a hand in it
+  (standing is double support: the floor is active on every node of the first plan) needs its anatomy:
+  `fall_anatomy.py tuning_results/humanT30b_2__omni --peak pitch` (new option: centres the window on the
+  run's largest TRUE |pitch|), then `switch_load.py` at the switches it lists.
+
+Also to confirm the mechanism, not just the outcome: `switch_load.py` on humanT30b_1__speeds at the
+touchdowns of its 0.8 → 0.5 ramp - the plan's Σ fz at +0..+45 ms should now read ≥ 245 N where T27Fb /
+T29eF read 170–230, and the landing foot's handover resets should be climbed within one solve.
