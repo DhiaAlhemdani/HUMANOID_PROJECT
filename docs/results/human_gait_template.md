@@ -2749,8 +2749,12 @@ already shows roll p-p 11°, pitch p-p 9.9°), **omni FELL at 8.6 s** (`ramp →
 five scripts survive and match (turns `hold 0.4 w +0.5` 35.0 → 48.5 jerk is the one worse steady
 segment); **omni FELL at 24.6 s** in `ramp → vx 0.2 vy 0.1`, slope −0.061, cap 100 % @ 0.25 - the
 crest / down-slope, where the baseline itself had its worst moment one segment earlier (`hold 0.6`
-pitch p-p 26.7°, jerk 70.5). Four falls in twelve ramp scripts where the shipped recipe has none; the
-flat metrics said "neutral" because the plan never dips on the flat except at the bad touchdowns.
+pitch p-p 26.7°, jerk 70.5). Four falls in twelve ramp scripts; the flat metrics said "neutral" because the plan never dips on the
+flat except at the bad touchdowns. **Correction (same day):** the slope_10 baseline `humanT29eS10` holds
+only `speeds` and `backward` (the ladder ran those two; the comparison's "falls 0" counts them) - turns,
+stops and omni on slope_10 have no baseline yet, so of the four falls only the slope_5 omni one is
+baselined (0 / 6 there, with the baseline's own 26.7° near-fall one segment earlier). A fresh six-script
+slope_10 baseline (`humanT29eS10n`) decides whether the three slope_10 falls are new.
 
 Where they happen is the reading: every one is at a terrain kink - the toe going up (three) or the
 crest going down (one) - the places where a foot lands early or late on ground the plan did not
@@ -2773,3 +2777,19 @@ while the whole-body search is active (needs a flag through the observation), or
 `minTotalLoadRatio` lowered to 0.6 (196 N, below every slope dip but still above the 170–174 N of the
 flat falls); (c) keep the floor flat-only and move on to the first-step / equal-split threads. Until
 (b) is run and passes both ramps, the G1 config keeps `activate: false`.
+
+**First anatomy of two of the falls (user, same day).** *slope_10 stops, 26.82 s:* a standing fall. The
+stop completed at the toe (terrain steps 4, cap @ 0.10 while the base plane reads 0.000: one foot on the
+flat, one on the ramp) and the robot stood in STANCE for 1.5 s with the floor trivially satisfied
+(Σ = m g); over 25.3–26.1 s the plan and the body together (obs − plan 0.0 cm) drift the base backward
+from 5.7 to 12.2 cm behind the feet, the planned CoP sliding to the heels (−4 / −6 → −8 / −8 cm), then at
+26.17 s waist_yaw 29 Nm, roll −4 → −10 → −18 → −32° in 400 ms, over sideways. No touchdown, no load
+dip: the plan's *reference* moved while standing on the kink - the slope foot / base reference at a
+tier flip, not the floor's mechanism. *slope_5 omni, 38.60 s:* the seed is earlier than the default
+window - at 37.10–37.15 s, in STANCE on the down-slope (−0.061), TRUE pitch −10 → −32° backward at
+−546 °/s; a left step recovers it to −3° by 37.6 s; then the right foot lands at 37.75 s **2.0 cm below
+the plan's ground** (downhill) with plan fz landing / other 184 / 210 → 229 / 134 → 255 / 126 →
+280 / 206 → 74 / 371 N at +0 / +20 / +60 / +100 / +150 ms (Σ 363 at +20 ms - the floor not binding),
+the rear foot unloaded to 126 N while the landing sole is still 2 cm short, pitch 7 → 32° forward in
+200 ms, the next landing solved at 878 / −331 N - gone. Whether the floor shaped the 37.1 s event or
+the 37.75 s handover needs the window before 37.1 s and the slope_10 baseline.

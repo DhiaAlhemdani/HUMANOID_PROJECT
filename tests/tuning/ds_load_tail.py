@@ -51,6 +51,9 @@ def load(case):
 
 
 for case in a.cases:
+    if not os.path.exists(case if case.endswith(".npz") else os.path.join(case, "data.npz")):
+        print(f"== {os.path.basename(case.rstrip('/'))}: no data.npz (case not run) - skipped")
+        continue
     t, S, TN, gt = load(case)
     name = os.path.basename(case.rstrip("/"))
     feet = sorted({n.split("/")[1] for n in TN if n.startswith("plan_wrench/")})
