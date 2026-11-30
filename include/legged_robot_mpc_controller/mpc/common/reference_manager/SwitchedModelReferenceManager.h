@@ -31,7 +31,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma once
 
 #include <array>
-#include <cmath>
 #include <limits>
 
 #include <ocs2_core/thread_support/BufferedValue.h>
@@ -40,13 +39,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ocs2_pinocchio_interface/PinocchioInterface.h>
 
 #include "legged_robot_mpc_controller/mpc/common/model/MpcRobotModelBase.h"
-#include <atomic>
-
-#include "legged_robot_mpc_controller/mpc/common/gait/ContactSync.h"
 #include "legged_robot_mpc_controller/mpc/common/gait/GaitSchedule.h"
 #include "legged_robot_mpc_controller/mpc/common/gait/MotionPhaseDefinition.h"
-#include "legged_robot_mpc_controller/mpc/common/gait/SlopeFootReference.h"
-#include "legged_robot_mpc_controller/mpc/common/gait/TerrainSpeedCap.h"
 #include "legged_robot_mpc_controller/mpc/common/reference_manager/StairClimbingPlan.h"
 #include "legged_robot_mpc_controller/mpc/common/reference_manager/TerrainFootholdPlanner.h"
 #include "legged_robot_mpc_controller/mpc/common/swing_foot_planner/SwingTrajectoryPlanner.h"
@@ -197,11 +191,6 @@ class SwitchedModelReferenceManager : public ReferenceManager {
 
   bool isInContact(scalar_t time, size_t contactIndex) const { return getContactFlags(time)[contactIndex]; };
 
-  /// Start time of the horizon being solved (set in modifyReferences, before the solve reads the costs);
-  /// NaN before the first solve. Lets a cost or constraint treat the first node differently.
-  scalar_t getSolveInitTime() const { return solveInitTime_; }
-  bool isFirstNode(scalar_t time) const { return !(time > solveInitTime_ + 1e-6); }
-
   /**
    * Swing superimposed on the nominal arm posture while walking.
    *
@@ -237,54 +226,6 @@ class SwitchedModelReferenceManager : public ReferenceManager {
     //! +-0.6 rad clears the torso, pelvis and hips with no interpenetration and
 scalar_t maxOffset = 0.6;
   };
-
-  /**
-   * Contact-synchronised touchdown (ContactSync.h): applied in modifyReferences to the schedule
-   * each solve is built on, from the measured sole heights of the solve's initial state and the
-   * current support-plane estimate. Off for the stair and terrain modes, whose footholds are not
-   * on the flat support plane. Settings are read on the solver thread only.
-   */
-  void setContactSyncSettings(const ContactSyncSettings& settings) {
-    validateContactSyncSettings(settings);
-    contactSync_ = settings;
-  }
-  const ContactSyncSettings& getContactSyncSettings() const { return contactSync_; }
-  //! Diagnostics: touchdowns advanced / held so far and the summed shifts [s] (any thread).
-  size_t contactSyncAdvancedCount() const { return contactSyncAdvanced_.load(); }
-  size_t contactSyncHeldCount() const { return contactSyncHeld_.load(); }
-  scalar_t contactSyncAdvancedSeconds() const { return contactSyncAdvancedSeconds_.load(); }
-  size_t contactSyncBlockedCount() const { return contactSyncBlocked_.load(); }
-  size_t contactSyncDescendingCount() const { return contactSyncDescending_.load(); }
-  size_t contactSyncProbedCount() const { return contactSyncProbed_.load(); }  //!< solves that held a still-descending foot (the probe)
-  scalar_t contactSyncProbeDepth() const { return contactSyncProbeDepth_.load(); }  //!< [m] how far the probed foot's target is lowered now (0 = none)
-
-  /**
-   * Blind terrain speed cap (TerrainSpeedCap.h): the sole-height difference in double support marks
-   * uneven ground and caps the commanded planar speed for a while. Updated on the solver thread in
-   * modifyReferences() for the flat-ground modes; the motion manager reads terrainSpeedCapValue()
-   * before it conditions the velocity command. Settings are read on the solver thread only.
-   */
-  void setTerrainSpeedCapSettings(const TerrainSpeedCapSettings& settings) { terrainSpeedCap_.setSettings(settings); }
-  const TerrainSpeedCapSettings& getTerrainSpeedCapSettings() const { return terrainSpeedCap_.getSettings(); }
-  //! [m/s] cap in force for the planar velocity command, +inf when none (any thread).
-  scalar_t terrainSpeedCapValue() const { return terrainSpeedCapValue_.load(); }
-  //! Diagnostics (any thread): cap active, double supports that tripped it, the last step [m].
-  bool terrainSpeedCapActive() const { return std::isfinite(terrainSpeedCapValue_.load()); }
-  size_t terrainStepCount() const { return terrainStepCount_.load(); }
-  scalar_t terrainLastStep() const { return terrainLastStep_.load(); }
-  scalar_t terrainSlope() const { return terrainSlope_.load(); }  //!< [-] the plane's rise along the heading (telemetry; 0 = none / flat)
-  bool slopePlaneRead() const { return slopeGradientX_.load() != 0.0 || slopeGradientY_.load() != 0.0; }  //!< a plane stands and the references follow it
-
-  /**
-   * Foot references follow the incline the cap reads (SlopeFootReference.h, run 25 C): per-foot support
-   * heights on the plane for the swing planner and the plane's normal for the foot orientation terms
-   * (getContactNormal). Needs the ground height estimate (the heights are measured) and the cap (the
-   * slope). Solver thread only; off = the flat-ground references.
-   */
-  void setSlopeFootReference(bool enabled) { slopeFootReference_ = enabled; }
-  bool slopeFootReferenceEnabled() const { return slopeFootReference_; }
-  //! [m] the plane height the last solve planned for the next touchdown (diagnostics; NaN while flat).
-  scalar_t slopeNextTouchDownHeight() const { return slopeNextTouchDownHeight_.load(); }
 
   void setArmSwingSettings(const ArmSwingSettings& settings) { armSwing_ = settings; }
   const ArmSwingSettings& getArmSwingSettings() const { return armSwing_; }
@@ -431,16 +372,7 @@ scalar_t maxOffset = 0.6;
   void setTerrainWalkActive(bool active) { terrainWalkActive_.setBuffer(active); }
   bool isTerrainWalkActive() const { return terrainWalkActive_.get() && terrainFootholdPlannerPtr_ != nullptr; }
   vector3_t getContactNormal(size_t foot, scalar_t time) const {
-    if (isTerrainWalkActive()) {
-      return terrainFootholdPlannerPtr_->getContactNormal(foot, time);
-    }
-    // The incline the blind cap reads, when the foot references follow it (zero gradient otherwise).
-    const scalar_t gx = slopeGradientX_.load();
-    const scalar_t gy = slopeGradientY_.load();
-    if (gx != 0.0 || gy != 0.0) {
-      return vector3_t(-gx, -gy, 1.0).normalized();
-    }
-    return vector3_t(0.0, 0.0, 1.0);
+    return isTerrainWalkActive() ? terrainFootholdPlannerPtr_->getContactNormal(foot, time) : vector3_t(0.0, 0.0, 1.0);
   }
 
   /**
@@ -502,8 +434,6 @@ scalar_t maxOffset = 0.6;
 
   /// Measured feet (contact frame) world positions from FK of the current state.
   feet_array_t<vector3_t> computeFeetPositions(const vector_t& initState);
-  //! Contact-frame vertical velocities [m/s] from the state's generalized velocities (base twist + joint rates).
-  feet_array_t<scalar_t> computeFeetVerticalVelocities(const vector_t& initState);
 
   /// Recompute the capture-point footholds from the current state. Solver thread
   /// only, called from modifyReferences() before the solve reads them.
@@ -512,47 +442,10 @@ scalar_t maxOffset = 0.6;
   bool useTerrainHeightEstimate_ = false;
   scalar_t maxTerrainHeightStep_ = 0.01;
 
-  scalar_t solveInitTime_ = std::numeric_limits<scalar_t>::quiet_NaN();
-
   CaptureFootPlacementSettings captureFootPlacement_;
   feet_array_t<vector3_t> captureFoothold_{vector3_t::Zero(), vector3_t::Zero()};
   feet_array_t<bool> captureFootholdValid_{false, false};
   feet_array_t<scalar_t> captureFootholdTouchdownTime_{0.0, 0.0};
-
-  /// Contact-synchronised touchdown: solver thread only (modifyReferences).
-  void applyContactSync(scalar_t initTime, const vector_t& initState, ModeSchedule& modeSchedule);
-  ContactSyncSettings contactSync_;
-  scalar_t contactSyncPreviousTime_ = std::numeric_limits<scalar_t>::quiet_NaN();  //!< [s] the previous solve's initTime: the solve period a held event must clear
-  feet_array_t<ContactSyncHold> contactSyncHold_{};  //!< per-foot held touchdown (ContactSync.h), kept between solves
-  std::atomic<size_t> contactSyncAdvanced_{0};
-  std::atomic<size_t> contactSyncHeld_{0};
-  std::atomic<scalar_t> contactSyncAdvancedSeconds_{0.0};
-  std::atomic<size_t> contactSyncBlocked_{0};     //!< landings accepted by the blockedHeight rule
-  std::atomic<size_t> contactSyncDescending_{0};  //!< near-plane soles rejected by the descentVelocity rule
-  std::atomic<size_t> contactSyncProbed_{0};      //!< solves whose hold was the probe's
-  std::atomic<scalar_t> contactSyncProbeDepth_{0.0};
-  /// Probe (ContactSync.h): per foot, how far below its planned touchdown height the held foot's target is
-  /// taken this solve (probeDescent x the hold so far; 0 when the foot is not held). Solver thread only.
-  feet_array_t<scalar_t> probeOffset_{0.0, 0.0};
-  /// Lowers the probed feet's touchdown targets for their current swing in a per-foot height sequence.
-  void applyProbeOffsets(scalar_t initTime, const ModeSchedule& modeSchedule, feet_array_t<scalar_array_t>& touchDownHeights) const;
-
-  /// Terrain speed cap: solver thread only (modifyReferences); the atomics are its published state.
-  void updateTerrainSpeedCap(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule);
-  /// Swing planner update with per-foot heights on the incline the cap reads (solver thread only).
-  void updateSwingOnSlope(scalar_t initTime, const vector_t& initState, const ModeSchedule& modeSchedule,
-                          const scalar_array_t& swingHeights);
-  TerrainSpeedCap terrainSpeedCap_;
-  std::atomic<scalar_t> terrainSpeedCapValue_{std::numeric_limits<scalar_t>::infinity()};
-  std::atomic<size_t> terrainStepCount_{0};
-  std::atomic<scalar_t> terrainLastStep_{0.0};
-  std::atomic<scalar_t> terrainSlope_{0.0};
-
-  /// Incline foot references: solver thread only (modifyReferences); the gradient atomics feed getContactNormal.
-  bool slopeFootReference_ = false;
-  std::atomic<scalar_t> slopeGradientX_{0.0};  //!< the plane's gradient, world xy (TerrainSpeedCap::gradient()); zero = flat references
-  std::atomic<scalar_t> slopeGradientY_{0.0};
-  std::atomic<scalar_t> slopeNextTouchDownHeight_{std::numeric_limits<scalar_t>::quiet_NaN()};
 
   std::shared_ptr<GaitSchedule> gaitSchedulePtr_;
   std::shared_ptr<SwingTrajectoryPlanner> swingTrajectoryPtr_;
